@@ -82,3 +82,4 @@
                      name: Betafy-${{ matrix.os }}
                      path: B/app/build/outputs/apk/debug/*.apk
                      if-no-files-found: warn
+    ```
