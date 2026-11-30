@@ -80,7 +80,6 @@ fun AppNavigation() {
                     launchSingleTop = true
                 }
             }
-
             SplashScreen()
         }
 
