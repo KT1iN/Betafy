@@ -1,6 +1,88 @@
 name: Build
 
+on:name: Build
+
 on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - windows-latest
+          - macos-latest
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      # Enable long paths on Windows
+      - name: Enable long paths on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          git config --global core.longpaths true
+
+      # Checkout repository
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          path: B
+
+      # Setup Java 17
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      # Setup Gradle
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      # Grant execute permission
+      - name: Grant execute permission
+        if: runner.os != 'Windows'
+        working-directory: B
+        run: chmod +x ./gradlew
+
+      # Build Android application
+      - name: Build Debug APK
+        working-directory: B
+        run: ./gradlew assembleDebug
+
+      # Upload build reports
+      - name: Upload build reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports-${{ matrix.os }}
+          path: |
+            B/**/build/reports/
+            B/**/build/test-results/
+          if-no-files-found: ignore
+
+      # Upload APK
+      - name: Upload APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Betafy-${{ matrix.os }}
+          path: B/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: warn
   pull_request:
   push:
     branches: [main]
