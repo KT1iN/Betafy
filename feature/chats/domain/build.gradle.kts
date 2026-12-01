@@ -4,7 +4,9 @@ plugins {
 
 android {
     namespace = "com.betafy.feature.chats.domain"
-    compileSdk = 35
+    compileSdk {
+        version = release(37)
+    }
 
     defaultConfig {
         minSdk = 24
@@ -18,4 +20,5 @@ android {
 
 dependencies {
     implementation(libs.kotlinx.coroutines.core)
+    testImplementation(libs.junit)
 }

@@ -5,6 +5,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.ServerValue
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeout
@@ -20,8 +21,7 @@ class FirebaseAuthRepository(
     override suspend fun signUp(
         email: String,
         password: String,
-        username: String,
-        fullName: String
+        username: String
     ): Result<String> = runCatching {
         val firebaseUser = try {
             auth.createUserWithEmailAndPassword(email, password).await().user
@@ -41,7 +41,6 @@ class FirebaseAuthRepository(
                 val user = mapOf(
                     "email" to email,
                     "username" to username,
-                    "fullName" to fullName,
                     "avatarUrl" to "",
                     "createdAt" to ServerValue.TIMESTAMP
                 )
@@ -56,13 +55,26 @@ class FirebaseAuthRepository(
             runCatching { withTimeout(5_000) { firebaseUser.delete().await() } }
             auth.signOut()
             if (e is TimeoutCancellationException) {
-                throw IllegalStateException("Нет связи с базой. Проверьте интернет или включите VPN")
+                throw IllegalStateException("Нет связи с базой, проверьте интернет или включите VPN")
             }
             throw e
         }
 
         auth.signOut()
         uid
+    }
+
+    override suspend fun currentUsername(): String? {
+        val uid = auth.currentUser?.uid ?: return null
+        return try {
+            withTimeout(15_000) {
+                database.reference.child("Users").child(uid).child("username").get().await().value as? String
+            }?.takeIf { it.isNotBlank() }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            null
+        }
     }
 
     override suspend fun signIn(email: String, password: String): Result<String> = runCatching {

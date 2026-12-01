@@ -1,10 +1,13 @@
 plugins {
     alias(libs.plugins.android.library)
+    alias(libs.plugins.ksp)
 }
 
 android {
     namespace = "com.betafy.feature.match.di"
-    compileSdk = 35
+    compileSdk {
+        version = release(37)
+    }
 
     defaultConfig {
         minSdk = 24
@@ -17,5 +20,10 @@ android {
 }
 
 dependencies {
+    implementation(platform("com.google.firebase:firebase-bom:35.0.0"))
+    implementation("com.google.firebase:firebase-database")
     implementation(project(":feature:match:domain"))
+    implementation(project(":feature:match:data"))
+    implementation(libs.hilt.android)
+    ksp(libs.hilt.compiler)
 }
