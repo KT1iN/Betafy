@@ -66,7 +66,20 @@ object MatchSnapshotParser {
                 feedbackTypeIds = links(requestFeedback, id).ifEmpty { raw["feedback_type_ids"].asStringList() }
             )
         }
-        val stored = matches.mapNotNull { (id, value) ->
+        return MatchCatalog(
+            readers = readers,
+            works = workCards,
+            requests = requestCards,
+            matches = storedMatches(matches),
+            names = names(users),
+            people = people(users),
+            genreNames = catalogNames(genres),
+            feedbackNames = catalogNames(feedbackTypes)
+        )
+    }
+
+    internal fun storedMatches(matches: Map<String, Any?>): List<StoredMatch> =
+        matches.mapNotNull { (id, value) ->
             val raw = value.asRecord() ?: return@mapNotNull null
             StoredMatch(
                 id = id,
@@ -74,20 +87,10 @@ object MatchSnapshotParser {
                 readerId = (raw["reader_id"] ?: raw["readerId"])?.toString().orEmpty(),
                 status = raw["status"]?.toString().orEmpty(),
                 initiatorId = (raw["initiator_id"] ?: raw["initiatorId"])?.toString().orEmpty(),
-                createdAt = (raw["created_at"] ?: raw["createdAt"]).asLong()
+                createdAt = (raw["created_at"] ?: raw["createdAt"]).asLong(),
+                recipientId = (raw["recipient_id"] ?: raw["recipientId"])?.toString().orEmpty()
             )
         }
-        return MatchCatalog(
-            readers = readers,
-            works = workCards,
-            requests = requestCards,
-            matches = stored,
-            names = names(users),
-            people = people(users),
-            genreNames = catalogNames(genres),
-            feedbackNames = catalogNames(feedbackTypes)
-        )
-    }
 
     private fun text(primary: Map<String, Any?>, fallback: Map<String, Any?>?, key: String): String =
         primary[key]?.toString()?.takeIf { it.isNotBlank() }

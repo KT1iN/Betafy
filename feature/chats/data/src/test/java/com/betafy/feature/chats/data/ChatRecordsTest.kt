@@ -87,4 +87,48 @@ class ChatRecordsTest {
         assertEquals(false, rows.last().isRead)
         assertEquals(false, rows.last().mine)
     }
+
+    @Test
+    fun recipientIdentifiesBothParticipantsOfReaderInitiatedMatch() {
+        val record = mapOf("reader_id" to "reader", "initiator_id" to "reader", "recipient_id" to "writer")
+        val matches = mapOf(
+            "pending" to record + ("status" to "ожидает"),
+            "accepted" to record + ("status" to "принят"),
+            "declined" to record + ("status" to "отклонён")
+        )
+        assertEquals("writer", ChatRecords.summaries("reader", emptyMap(), matches, emptyMap()).single().peerId)
+        assertEquals("reader", ChatRecords.summaries("writer", emptyMap(), matches, emptyMap()).single().peerId)
+        assertTrue(ChatRecords.summaries("other", emptyMap(), matches, emptyMap()).isEmpty())
+    }
+
+    @Test
+    fun onlyAcceptedConversationRequestsAppearInChatsForTheirParticipants() {
+        val record = mapOf(
+            "senderId" to "writer",
+            "recipientId" to "reader",
+            "text" to "Давайте обсудим рукопись",
+            "createdAt" to 5L
+        )
+        val requests = mapOf(
+            "accepted" to record + mapOf(
+                "status" to "accepted",
+                "messages" to mapOf(
+                    "hello" to mapOf("senderId" to "writer", "text" to "Здравствуйте", "sentAt" to 9L)
+                )
+            ),
+            "pending" to record + ("status" to "pending"),
+            "declined" to record + ("status" to "declined")
+        )
+
+        val readerChat = ChatRecords.summaries("reader", emptyMap(), emptyMap(), emptyMap(), requests).single()
+        assertEquals("request:accepted", readerChat.id)
+        assertEquals("writer", readerChat.peerId)
+        assertEquals("Здравствуйте", readerChat.lastMessage?.text)
+        assertEquals(1, readerChat.unread)
+
+        val writerChat = ChatRecords.summaries("writer", emptyMap(), emptyMap(), emptyMap(), requests).single()
+        assertEquals("reader", writerChat.peerId)
+        assertEquals(0, writerChat.unread)
+        assertTrue(ChatRecords.summaries("other", emptyMap(), emptyMap(), emptyMap(), requests).isEmpty())
+    }
 }

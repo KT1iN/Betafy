@@ -1,7 +1,12 @@
 package com.betafy.feature.match.data
 
 import android.util.Log
+import com.google.firebase.database.DataSnapshot
+import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.FirebaseDatabase
+import com.google.firebase.database.ValueEventListener
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeout
 
@@ -27,17 +32,40 @@ class MatchRemoteDataSource(
         }
     }
 
-    suspend fun createMatch(values: Map<String, Any>) {
+    suspend fun createMatch(requestId: String, readerId: String, values: Map<String, Any>) {
         val ref = database.reference.child(MATCHES).push()
-        Log.i(TAG, "matches/${ref.key} запись: старт")
+        val id = ref.key ?: error("Не удалось создать запрос")
         try {
             withTimeout(TIMEOUT_MS) {
-                ref.setValue(values).await()
+                database.reference.updateChildren(
+                    mapOf("$MATCHES/$id" to values, "match_slots/$requestId/$readerId" to id)
+                ).await()
             }
             Log.i(TAG, "matches/${ref.key} запись: сохранено, полей ${values.size}")
         } catch (error: Exception) {
             Log.i(TAG, "matches/${ref.key} запись: ошибка ${error.javaClass.simpleName}: ${error.message}")
             throw error
+        }
+    }
+
+    fun observeMatches() = callbackFlow {
+        val ref = database.reference.child(MATCHES)
+        val listener = object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                trySend(MatchSnapshotParser.storedMatches(snapshot.value.asNodeMap()))
+            }
+
+            override fun onCancelled(error: DatabaseError) {
+                close(error.toException())
+            }
+        }
+        ref.addValueEventListener(listener)
+        awaitClose { ref.removeEventListener(listener) }
+    }
+
+    suspend fun answerMatch(id: String, status: String) {
+        withTimeout(TIMEOUT_MS) {
+            database.reference.child(MATCHES).child(id).child("status").setValue(status).await()
         }
     }
 

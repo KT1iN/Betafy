@@ -25,6 +25,8 @@ object NotificationKinds {
     const val PROFILE = "profile"
     const val INTEREST = "interest"
     const val MESSAGE = "message"
+    const val CONVERSATION_REQUEST = "conversation_request"
+    const val REQUEST_DECLINED = "request_declined"
 }
 
 data class NotificationUiState(
@@ -50,7 +52,7 @@ class NotificationInboxViewModel @Inject constructor(
 
     private var openedFor: String? = null
     private var listen: Job? = null
-    private val ensuring = mutableSetOf<String>()
+    private val ensuring = mutableSetOf<Triple<String, String, String>>()
     private val signalGate = Mutex()
 
     fun open(userId: String) {
@@ -78,10 +80,11 @@ class NotificationInboxViewModel @Inject constructor(
 
     fun ensure(userId: String, type: String, text: String, relatedEntityId: String) {
         if (userId.isBlank() || text.isBlank() || relatedEntityId.isBlank()) return
-        if (!ensuring.add(relatedEntityId)) return
+        val key = Triple(userId, type, relatedEntityId)
+        if (!ensuring.add(key)) return
         viewModelScope.launch {
             ensureNotification(userId, type, text, relatedEntityId).onFailure { error ->
-                ensuring.remove(relatedEntityId)
+                ensuring.remove(key)
                 _state.update { it.copy(error = error.message) }
             }
         }

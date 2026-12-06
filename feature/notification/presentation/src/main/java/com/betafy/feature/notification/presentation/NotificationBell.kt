@@ -44,6 +44,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,6 +66,7 @@ import com.betafy.betafyapp.core.uikit.theme.BetafySizes
 import com.betafy.feature.notification.domain.model.InboxNotification
 import com.betafy.feature.notification.domain.notificationMillis
 import com.betafy.feature.notification.domain.unreadBadge
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -79,7 +81,15 @@ private sealed interface NoticePanel {
 fun NotificationBell(
     accent: Color,
     viewModel: NotificationInboxViewModel,
-    onWrite: (String) -> Unit = {}
+    onWrite: (String) -> Unit = {},
+    requestText: (String) -> String? = { null },
+    canAnswerMatch: (String) -> Boolean = { false },
+    onAnswerMatch: suspend (String, Boolean) -> Result<String?> = { _, _ ->
+        Result.failure(IllegalStateException("Запрос недоступен"))
+    },
+    onAnswerRequest: suspend (String, Boolean) -> Result<String?> = { _, _ ->
+        Result.failure(IllegalStateException("Запрос недоступен"))
+    }
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var opened by remember { mutableStateOf(false) }
@@ -138,6 +148,12 @@ fun NotificationBell(
             onDismiss = { opened = false },
             onMarkRead = viewModel::markRead,
             onDelete = viewModel::delete,
+            requestText = requestText,
+            canAnswerMatch = canAnswerMatch,
+            onAnswer = { item, id, accepted ->
+                if (item.type == NotificationKinds.INTEREST) onAnswerMatch(id, accepted)
+                else onAnswerRequest(id, accepted)
+            },
             onWrite = { matchId ->
                 opened = false
                 onWrite(matchId)
@@ -153,7 +169,10 @@ private fun NotificationWindow(
     onDismiss: () -> Unit,
     onMarkRead: (List<String>) -> Unit,
     onDelete: (List<String>) -> Unit,
-    onWrite: (String) -> Unit
+    onWrite: (String) -> Unit,
+    requestText: (String) -> String?,
+    canAnswerMatch: (String) -> Boolean,
+    onAnswer: suspend (InboxNotification, String, Boolean) -> Result<String?>
 ) {
     var panel by remember { mutableStateOf<NoticePanel>(NoticePanel.Inbox) }
     var selected by remember { mutableStateOf(setOf<String>()) }
@@ -197,6 +216,14 @@ private fun NotificationWindow(
                     onMarkRead = onMarkRead,
                     onClose = { panel = NoticePanel.Inbox },
                     onWrite = onWrite,
+                    requestText = current.item.relatedEntityId?.let(requestText),
+                    canAnswerMatch = current.item.relatedEntityId?.let(canAnswerMatch) == true,
+                    onAnswerRequest = { id, accepted ->
+                        onAnswer(current.item, id, accepted).onSuccess { chatId ->
+                            onDelete(listOf(current.item.id))
+                            if (chatId == null) panel = NoticePanel.Inbox else onWrite(chatId)
+                        }
+                    },
                     onAskDelete = {
                         panel = NoticePanel.ConfirmDelete(
                             listOf(current.item.id),
@@ -322,6 +349,9 @@ private fun ReadPage(
     onMarkRead: (List<String>) -> Unit,
     onClose: () -> Unit,
     onWrite: (String) -> Unit,
+    requestText: String?,
+    onAnswerRequest: suspend (String, Boolean) -> Result<String?>,
+    canAnswerMatch: Boolean,
     onAskDelete: () -> Unit
 ) {
     LaunchedEffect(item.id) {
@@ -340,17 +370,21 @@ private fun ReadPage(
             )
         }
         Text(text = item.text, style = MaterialTheme.typography.bodyLarge)
-        CardButton(
-            text = if (opensChat(item.type)) "Написать" else "Закрыть",
-            onClick = {
-                val matchId = item.relatedEntityId
-                if (opensChat(item.type) && !matchId.isNullOrBlank()) {
-                    onWrite(matchId)
-                } else {
-                    onClose()
-                }
+        val requestId = item.relatedEntityId
+        val isMatchRequest = item.type == NotificationKinds.INTEREST && canAnswerMatch
+        if ((item.type == NotificationKinds.CONVERSATION_REQUEST || isMatchRequest) && requestId != null) {
+            ConversationRequestActions(requestText, onClose, isMatchRequest) { accepted ->
+                onAnswerRequest(requestId, accepted)
             }
-        )
+        } else {
+            CardButton(
+                text = if (opensChat(item.type)) "Написать" else "Закрыть",
+                onClick = {
+                    if (opensChat(item.type) && !requestId.isNullOrBlank()) onWrite(requestId)
+                    else onClose()
+                }
+            )
+        }
         TextButton(
             onClick = onAskDelete,
             modifier = Modifier
@@ -360,6 +394,39 @@ private fun ReadPage(
         ) {
             Text(text = "Удалить", color = MaterialTheme.colorScheme.error)
         }
+    }
+}
+
+@Composable
+private fun ConversationRequestActions(
+    message: String?,
+    onClose: () -> Unit,
+    canAnswerWithoutText: Boolean,
+    answer: suspend (Boolean) -> Result<String?>
+) {
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val respond: (Boolean) -> Unit = { accepted ->
+        busy = true
+        error = null
+        scope.launch {
+            answer(accepted).onFailure { error = it.message ?: "Не удалось обработать запрос" }
+            busy = false
+        }
+    }
+    if (message == null && !canAnswerWithoutText && !busy) {
+        Text("Запрос уже обработан или пока недоступен")
+        CardButton(text = "Закрыть", onClick = onClose)
+        return
+    }
+    message?.let { Text(text = it, style = MaterialTheme.typography.bodyLarge) }
+    error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    Button(onClick = { respond(true) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+        Text("Принять")
+    }
+    TextButton(onClick = { respond(false) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+        Text("Отклонить")
     }
 }
 
@@ -588,13 +655,14 @@ private fun notificationStamp(id: String): String? {
     return SimpleDateFormat("dd.MM.yyyy, HH:mm", Locale.forLanguageTag("ru")).format(Date(millis))
 }
 
-private fun opensChat(type: String): Boolean =
-    type == NotificationKinds.INTEREST || type == NotificationKinds.MESSAGE
+private fun opensChat(type: String): Boolean = type == NotificationKinds.MESSAGE
 
 private fun titleOf(type: String): String = when (type) {
     NotificationKinds.PROFILE -> "Профиль"
-    NotificationKinds.INTEREST -> "У вас новый мэтч!"
+    NotificationKinds.INTEREST -> "Запрос на мэтчинг"
     NotificationKinds.MESSAGE -> "Новое сообщение"
+    NotificationKinds.CONVERSATION_REQUEST -> "Запрос на переписку"
+    NotificationKinds.REQUEST_DECLINED -> "Запрос отклонён"
     "match" -> "Мэтч"
     else -> "Уведомление"
 }

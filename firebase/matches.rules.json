@@ -1,0 +1,29 @@
+{
+  "matches": {
+    ".read": "auth != null",
+    ".indexOn": [
+      "reader_id"
+    ],
+    "$id": {
+      ".write": "auth != null && ((!data.exists() && newData.exists() && ((newData.hasChildren(['request_id','reader_id','initiator_id','recipient_id','status','created_at']) && newData.child('request_id').isString() && newData.child('reader_id').isString() && newData.child('recipient_id').isString() && newData.child('initiator_id').val() === auth.uid && newData.child('recipient_id').val() !== auth.uid && newData.child('status').val() === 'ожидает' && newData.child('created_at').val() === now && newData.parent().parent().child('match_slots').child(newData.child('request_id').val()).child(newData.child('reader_id').val()).val() === $id && !newData.child('messages').exists() && ((newData.child('initiator_id').val() === root.child('works').child(root.child('beta_requests').child(newData.child('request_id').val()).child('work_id').val()).child('writer_id').val() && newData.child('recipient_id').val() === newData.child('reader_id').val()) || (newData.child('initiator_id').val() === newData.child('reader_id').val() && newData.child('recipient_id').val() === root.child('works').child(root.child('beta_requests').child(newData.child('request_id').val()).child('work_id').val()).child('writer_id').val()))) || (!newData.child('recipient_id').exists() && (newData.child('reader_id').val() === auth.uid || newData.child('initiator_id').val() === auth.uid)))) || (data.exists() && !data.child('recipient_id').exists() && !newData.child('recipient_id').exists() && (data.child('reader_id').val() === auth.uid || data.child('initiator_id').val() === auth.uid)))",
+      "status": {
+        ".write": "auth != null && data.parent().child('initiator_id').val() !== auth.uid && ((data.parent().child('recipient_id').exists() && data.parent().child('recipient_id').val() === auth.uid) || (!data.parent().child('recipient_id').exists() && ((data.parent().child('initiator_id').val() !== data.parent().child('reader_id').val() && data.parent().child('reader_id').val() === auth.uid) || (data.parent().child('initiator_id').val() === data.parent().child('reader_id').val() && root.child('works').child(root.child('beta_requests').child(data.parent().child('request_id').val()).child('work_id').val()).child('writer_id').val() === auth.uid)))) && (!data.parent().child('recipient_id').exists() || (data.parent().child('created_at').val() + 172800000 > now && root.child('match_slots').child(data.parent().child('request_id').val()).child(data.parent().child('reader_id').val()).val() === $id)) && data.val() === 'ожидает' && (newData.val() === 'принят' || newData.val() === 'отклонён')"
+      },
+      "messages": {
+        "$message": {
+          ".write": "auth != null && data.parent().parent().child('status').val() === 'принят' && (data.parent().parent().child('initiator_id').val() === auth.uid || data.parent().parent().child('recipient_id').val() === auth.uid) && !data.exists() && newData.hasChildren(['chatId','senderId','text','sentAt','isRead']) && newData.child('chatId').val() === $id && newData.child('senderId').val() === auth.uid && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('sentAt').isNumber() && newData.child('isRead').val() === false",
+          "isRead": {
+            ".write": "auth != null && data.parent().exists() && data.parent().parent().parent().child('status').val() === 'принят' && (data.parent().parent().parent().child('initiator_id').val() === auth.uid || data.parent().parent().parent().child('recipient_id').val() === auth.uid) && data.parent().child('senderId').val() !== auth.uid && newData.val() === true"
+          }
+        }
+      }
+    }
+  },
+  "match_slots": {
+    "$requestId": {
+      "$readerId": {
+        ".write": "auth != null && newData.isString() && !root.child('matches').child(newData.val()).exists() && newData.parent().parent().parent().child('matches').child(newData.val()).child('request_id').val() === $requestId && newData.parent().parent().parent().child('matches').child(newData.val()).child('reader_id').val() === $readerId && newData.parent().parent().parent().child('matches').child(newData.val()).child('initiator_id').val() === auth.uid && newData.parent().parent().parent().child('matches').child(newData.val()).child('recipient_id').isString() && newData.parent().parent().parent().child('matches').child(newData.val()).child('status').val() === 'ожидает' && (!data.exists() || root.child('matches').child(data.val()).child('status').val() === 'отклонён' || (root.child('matches').child(data.val()).child('status').val() === 'ожидает' && root.child('matches').child(data.val()).child('created_at').val() + 172800000 <= now))"
+      }
+    }
+  }
+}

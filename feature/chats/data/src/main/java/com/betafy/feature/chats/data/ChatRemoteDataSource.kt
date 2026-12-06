@@ -3,6 +3,7 @@ package com.betafy.feature.chats.data
 import android.util.Log
 import com.betafy.feature.chats.domain.model.ChatMessage
 import com.betafy.feature.chats.domain.model.ChatSummary
+import com.betafy.feature.chats.domain.model.ConversationRequest
 import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.FirebaseDatabase
@@ -11,35 +12,45 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeout
 
 class ChatRemoteDataSource(
     private val database: FirebaseDatabase
 ) {
+    private val requests = ConversationRequestsDataSource(database)
+
     fun observeChats(userId: String): Flow<List<ChatSummary>> {
         if (userId.isBlank()) return flowOf(emptyList())
-        return callbackFlow {
-            val chats = emptyMap<String, Map<*, *>>()
-            var matches = emptyMap<String, Map<*, *>>()
-            var users = emptyMap<String, Map<*, *>>()
-            fun emitNow() {
-                trySend(ChatRecords.summaries(userId, chats, matches, users))
-            }
-            val matchesListener = nodeListener({ matches = it; emitNow() }) { close(it.toException()) }
-            val usersListener = nodeListener({ users = it; emitNow() }) {
-                users = emptyMap()
-                emitNow()
-            }
-            val root = database.reference
-            Log.i(TAG, "подписка: $userId")
-            root.child(MATCHES).addValueEventListener(matchesListener)
-            root.child(USERS).addValueEventListener(usersListener)
-            awaitClose {
-                root.child(MATCHES).removeEventListener(matchesListener)
-                root.child(USERS).removeEventListener(usersListener)
+        return combine(observeCatalog(), requests.observe(userId)) { (matches, users), records ->
+            ChatRecords.summaries(userId, emptyMap(), matches, users, records)
+        }
+    }
+
+    fun observeConversationRequests(userId: String): Flow<List<ConversationRequest>> =
+        if (userId.isBlank()) flowOf(emptyList())
+        else combine(requests.observe(userId), observeNode(USERS)) { records, users ->
+            ChatRecords.conversationRequests(records).map { request ->
+                request.copy(recipientUsername = users[request.recipientId]?.get("username") as? String ?: "")
             }
         }
+
+    suspend fun requestConversation(senderId: String, recipientId: String, text: String) =
+        requests.send(senderId, recipientId, text)
+
+    suspend fun answerConversationRequest(id: String, accepted: Boolean) =
+        requests.answer(id, accepted)
+
+    private fun observeCatalog() = combine(observeNode(MATCHES), observeNode(USERS), ::Pair)
+
+    private fun observeNode(node: String): Flow<Map<String, Map<*, *>>> = callbackFlow {
+        val ref = database.reference.child(node)
+        val listener = nodeListener({ trySend(it) }) { error ->
+            if (node == USERS) trySend(emptyMap()) else close(error.toException())
+        }
+        ref.addValueEventListener(listener)
+        awaitClose { ref.removeEventListener(listener) }
     }
 
     fun observeMessages(chatId: String, userId: String): Flow<List<ChatMessage>> {
@@ -82,12 +93,12 @@ class ChatRemoteDataSource(
     suspend fun markRead(chatId: String, messageIds: List<String>) {
         val updates = mutableMapOf<String, Any?>()
         messageIds.forEach { id ->
-            updates["$MATCHES/$chatId/$MESSAGES/$id/isRead"] = true
+            updates["$id/isRead"] = true
         }
         if (updates.isEmpty()) return
         Log.i(TAG, "прочитано: ${messageIds.size}")
         withTimeout(TIMEOUT_MS) {
-            database.reference.updateChildren(updates).await()
+            messages(chatId).updateChildren(updates).await()
         }
     }
 
@@ -113,7 +124,8 @@ class ChatRemoteDataSource(
         }.toMap()
 
     private fun messages(chatId: String) =
-        database.reference.child(MATCHES).child(chatId).child(MESSAGES)
+        if (chatId.startsWith(ConversationRequest.CHAT_PREFIX)) requests.messages(chatId)
+        else database.reference.child(MATCHES).child(chatId).child(MESSAGES)
 
     private companion object {
         const val TAG = "BetafyChat"

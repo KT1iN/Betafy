@@ -105,7 +105,7 @@ fun MyProfileRoute(
     onCreateReader: () -> Unit,
     onCreateWriter: () -> Unit,
     onLogout: () -> Unit,
-    onOpenSettings: () -> Unit = {},
+    onOpenSecurity: () -> Unit = {},
     onOpenReaderSettings: () -> Unit = {},
     onOpenWriterSettings: () -> Unit = {},
     onOpenFaq: () -> Unit = {},
@@ -130,7 +130,7 @@ fun MyProfileRoute(
         onCreateReader = onCreateReader,
         onCreateWriter = onCreateWriter,
         onLogout = onLogout,
-        onOpenSettings = onOpenSettings,
+        onOpenSecurity = onOpenSecurity,
         onOpenReaderSettings = onOpenReaderSettings,
         onOpenWriterSettings = onOpenWriterSettings,
         onOpenFaq = onOpenFaq,
@@ -145,7 +145,7 @@ fun MyProfileScreen(
     onCreateReader: () -> Unit,
     onCreateWriter: () -> Unit,
     onLogout: () -> Unit,
-    onOpenSettings: () -> Unit = {},
+    onOpenSecurity: () -> Unit = {},
     onOpenReaderSettings: () -> Unit = {},
     onOpenWriterSettings: () -> Unit = {},
     onOpenFaq: () -> Unit = {},
@@ -249,10 +249,9 @@ fun MyProfileScreen(
                     drawerOpen = false
                     onCreateWriter()
                 },
-                // Закрываем панель перед переходом, чтобы при возврате она не осталась открытой
-                onOpenSettings = {
+                onOpenSecurity = {
                     drawerOpen = false
-                    onOpenSettings()
+                    onOpenSecurity()
                 },
                 onOpenReaderSettings = {
                     drawerOpen = false
@@ -1067,7 +1066,7 @@ private fun ProfileDrawer(
     onSelectKind: (ProfileKind) -> Unit,
     onCreateReader: () -> Unit,
     onCreateWriter: () -> Unit,
-    onOpenSettings: () -> Unit,
+    onOpenSecurity: () -> Unit,
     onOpenReaderSettings: () -> Unit,
     onOpenWriterSettings: () -> Unit,
     onOpenFaq: () -> Unit,
@@ -1175,7 +1174,7 @@ private fun ProfileDrawer(
                     exit = fadeOut() + shrinkVertically()
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(BetafySpacing.xxs)) {
-                        DrawerSubItem("Аккаунт", colors.primary, onOpenSettings)
+                        DrawerSubItem("Безопасность", colors.primary, onOpenSecurity)
                         if (hasReader) {
                             DrawerSubItem("Профиль ридера", colors.secondary, onOpenReaderSettings)
                         }

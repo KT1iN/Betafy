@@ -1,0 +1,58 @@
+{
+  "conversation_requests": {
+    ".indexOn": [
+      "senderId",
+      "recipientId"
+    ],
+    ".read": "auth != null && (query.orderByChild == 'senderId' || query.orderByChild == 'recipientId') && query.equalTo == auth.uid",
+    "$pair": {
+      ".read": "auth != null && (!data.exists() || auth.uid == data.child('senderId').val() || auth.uid == data.child('recipientId').val())",
+      ".write": "auth != null && !data.exists() && newData.child('senderId').val() == auth.uid && newData.child('recipientId').isString() && newData.child('recipientId').val() != auth.uid && root.child('Users').child(newData.child('recipientId').val()).exists() && newData.child('status').val() == 'pending' && !newData.child('messages').exists()",
+      ".validate": "newData.hasChildren(['senderId','recipientId','text','status','createdAt']) && ($pair == newData.child('senderId').val() + ':' + newData.child('recipientId').val() || $pair == newData.child('recipientId').val() + ':' + newData.child('senderId').val())",
+      "senderId": {
+        ".validate": "newData.isString()"
+      },
+      "recipientId": {
+        ".validate": "newData.isString()"
+      },
+      "text": {
+        ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 1000"
+      },
+      "status": {
+        ".write": "auth != null && auth.uid == data.parent().child('recipientId').val() && (newData.val() == 'accepted' || newData.val() == 'declined') && (data.val() == 'pending' || data.val() == newData.val())",
+        ".validate": "newData.val() == 'pending' || newData.val() == 'accepted' || newData.val() == 'declined'"
+      },
+      "createdAt": {
+        ".validate": "newData.isNumber() && newData.val() <= now"
+      },
+      "messages": {
+        "$message": {
+          ".write": "auth != null && data.parent().parent().child('status').val() == 'accepted' && (auth.uid == data.parent().parent().child('senderId').val() || auth.uid == data.parent().parent().child('recipientId').val()) && !data.exists() && newData.child('senderId').val() == auth.uid && newData.child('isRead').val() == false",
+          ".validate": "newData.hasChildren(['chatId','senderId','text','sentAt','isRead']) && newData.child('chatId').val() == 'request:' + $pair",
+          "chatId": {
+            ".validate": "newData.isString()"
+          },
+          "senderId": {
+            ".validate": "newData.isString()"
+          },
+          "text": {
+            ".validate": "newData.isString() && newData.val().length > 0"
+          },
+          "sentAt": {
+            ".validate": "newData.isNumber()"
+          },
+          "isRead": {
+            ".write": "auth != null && data.parent().exists() && data.parent().parent().parent().child('status').val() == 'accepted' && (auth.uid == data.parent().parent().parent().child('senderId').val() || auth.uid == data.parent().parent().parent().child('recipientId').val()) && auth.uid != data.parent().child('senderId').val() && newData.val() == true",
+            ".validate": "newData.isBoolean()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
+      "$other": {
+        ".validate": false
+      }
+    }
+  }
+}

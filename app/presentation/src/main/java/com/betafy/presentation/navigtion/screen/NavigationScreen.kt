@@ -32,6 +32,7 @@ fun NavigationScreen(
     publicProfileContent: @Composable (Boolean, String, () -> Unit, () -> Unit) -> Unit,
     userName: String = "",
     chatsUnread: Int = 0,
+    chatThreadOpen: Boolean = false,
     bell: (@Composable (NavigationBottomModel, (String) -> Unit) -> Unit)? = null,
     matchContent: @Composable () -> Unit = { PlaceholderScreen("Мэтч") },
     chatsContent: @Composable (String?, Int) -> Unit = { _, _ -> PlaceholderScreen("Чаты") },
@@ -41,7 +42,10 @@ fun NavigationScreen(
     val currentRoute = backStackEntry?.destination?.route
     val currentItem = NavigationBottomModel.getNavItems()
         .firstOrNull { it.route == currentRoute } ?: NavigationBottomModel.Search
-    val showTabs = currentRoute == null || NavigationBottomModel.getNavItems().any { it.route == currentRoute }
+    val isThread = currentRoute == NavigationBottomModel.Chats.route && chatThreadOpen
+    val showTabs = !isThread && (
+        currentRoute == null || NavigationBottomModel.getNavItems().any { it.route == currentRoute }
+    )
     val openProfileTab: () -> Unit = {
         navController.navigate(NavigationBottomModel.Profile.route) {
             popUpTo(navController.graph.findStartDestination().id) { saveState = true }

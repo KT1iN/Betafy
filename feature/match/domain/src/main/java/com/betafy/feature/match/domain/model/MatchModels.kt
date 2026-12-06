@@ -35,12 +35,14 @@ data class StoredMatch(
     val readerId: String,
     val status: String,
     val initiatorId: String = "",
-    val createdAt: Long = 0L
+    val createdAt: Long = 0L,
+    val recipientId: String = ""
 )
 
 data class IncomingInterest(
     val matchId: String,
-    val text: String
+    val text: String,
+    val declined: Boolean = false
 )
 
 data class PersonName(
@@ -77,7 +79,8 @@ data class MatchLine(
     val firstName: String = "",
     val lastName: String = "",
     val wordCount: Int = 0,
-    val traits: List<MatchTrait> = emptyList()
+    val traits: List<MatchTrait> = emptyList(),
+    val counterpartId: String = ""
 ) {
     val key: String = "$requestId|$readerId"
 }
@@ -94,5 +97,6 @@ data class NewMatch(
     val readerId: String,
     val initiatorId: String,
     val score: Double,
-    val createdAt: Long
+    val createdAt: Long,
+    val recipientId: String = ""
 )

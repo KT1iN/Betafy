@@ -11,12 +11,12 @@ import com.betafy.feature.profile.presentation.profileEdit.ProfileEditRoute
  * Вызовите из вашего NavHost: profileDestinations(navController)
  *
  * MY_PROFILE_ROUTE — ваш существующий маршрут экрана «Мой профиль».
- * Замените onOpenSettings / onLogout / onOpenFaq на свои реализации.
+ * Передайте обработчики настроек безопасности, выхода и FAQ.
  */
 fun NavGraphBuilder.profileDestinations(
     navController: NavController,
     myProfileRoute: String,
-    onOpenSettings: () -> Unit,
+    onOpenSecurity: () -> Unit,
     onOpenFaq: () -> Unit,
     onLogout: () -> Unit
 ) {
@@ -26,7 +26,7 @@ fun NavGraphBuilder.profileDestinations(
             onCreateWriter = { navController.navigate(ProfileRoutes.create(ProfileKind.WRITER)) },
             onOpenReaderSettings = { navController.navigate(ProfileRoutes.edit(ProfileKind.READER)) },
             onOpenWriterSettings = { navController.navigate(ProfileRoutes.edit(ProfileKind.WRITER)) },
-            onOpenSettings = onOpenSettings,
+            onOpenSecurity = onOpenSecurity,
             onOpenFaq = onOpenFaq,
             onLogout = onLogout
         )

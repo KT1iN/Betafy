@@ -4,6 +4,7 @@ import com.betafy.feature.chats.domain.ChatBoard
 import com.betafy.feature.chats.domain.model.ChatMessage
 import com.betafy.feature.chats.domain.model.ChatPerson
 import com.betafy.feature.chats.domain.model.ChatSummary
+import com.betafy.feature.chats.domain.model.ConversationRequest
 import com.betafy.feature.chats.domain.model.MatchLink
 import com.betafy.feature.chats.domain.model.StoredChat
 
@@ -12,17 +13,43 @@ internal object ChatRecords {
         userId: String,
         chats: Map<String, Map<*, *>>,
         matches: Map<String, Map<*, *>>,
-        users: Map<String, Map<*, *>>
+        users: Map<String, Map<*, *>>,
+        requests: Map<String, Map<*, *>> = emptyMap()
     ): List<ChatSummary> {
         val stored = chats.mapNotNull { (id, raw) -> chat(id, raw) }
-        val links = matches.mapNotNull { (id, raw) -> match(id, raw) }
+        val accepted = conversationRequests(requests).filter { it.status == ConversationRequest.ACCEPTED }
+        val direct = accepted.map { request ->
+            MatchLink(
+                id = ConversationRequest.CHAT_PREFIX + request.id,
+                readerId = request.recipientId,
+                initiatorId = request.senderId,
+                status = ConversationRequest.ACCEPTED,
+                createdAt = long(requests[request.id].orEmpty(), "createdAt")
+            )
+        }
+        val links = matches.mapNotNull { (id, raw) -> match(id, raw) } + direct
         val people = users.mapNotNull { (id, raw) ->
             val person = person(raw) ?: return@mapNotNull null
             id to person
         }.toMap()
-        val digest = digest(userId, matches)
+        val directRecords = accepted.associate { request ->
+            ConversationRequest.CHAT_PREFIX + request.id to requests[request.id].orEmpty()
+        }
+        val digest = digest(userId, matches + directRecords)
         return ChatBoard.rows(userId, stored, links, people, digest.first, digest.second)
     }
+
+    fun conversationRequests(records: Map<String, Map<*, *>>): List<ConversationRequest> =
+        records.mapNotNull { (id, raw) ->
+            val sender = text(raw, "senderId")
+            val recipient = text(raw, "recipientId")
+            val message = text(raw, "text")
+            val status = text(raw, "status")
+            if (sender.isBlank() || recipient.isBlank() || sender == recipient || message.isBlank()) {
+                return@mapNotNull null
+            }
+            ConversationRequest(id, sender, recipient, message, status)
+        }
 
     private fun digest(
         userId: String,
@@ -69,14 +96,17 @@ internal object ChatRecords {
     }
 
     private fun match(id: String, raw: Map<*, *>): MatchLink? {
-        val readerId = text(raw, "readerId", "reader_id")
+        val recipientId = text(raw, "recipientId", "recipient_id")
+        val readerId = recipientId.ifBlank { text(raw, "readerId", "reader_id") }
+        val status = text(raw, "status")
+        if (recipientId.isNotBlank() && status.equals("ожидает", ignoreCase = true)) return null
         val initiatorId = text(raw, "initiatorId", "initiator_id")
         if (readerId.isBlank() && initiatorId.isBlank()) return null
         return MatchLink(
             id = id,
             readerId = readerId,
             initiatorId = initiatorId,
-            status = text(raw, "status"),
+            status = status,
             createdAt = long(raw, "createdAt", "created_at")
         )
     }

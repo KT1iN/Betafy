@@ -63,6 +63,7 @@ object MatchBoardBuilder {
             score = score,
             caption = caption(catalog, work, request),
             writerSide = writerSide,
+            counterpartId = counterpartId,
             username = username,
             firstName = firstName,
             lastName = lastName,

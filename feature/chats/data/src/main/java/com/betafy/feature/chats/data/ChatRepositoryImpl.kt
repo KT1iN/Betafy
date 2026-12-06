@@ -26,6 +26,14 @@ class ChatRepositoryImpl(
         remote.send(chatId, senderId, text)
     }
 
+    override fun observeConversationRequests(userId: String) = remote.observeConversationRequests(userId)
+
+    override suspend fun requestConversation(senderId: String, recipientId: String, text: String): Result<Unit> =
+        resultOf { remote.requestConversation(senderId, recipientId, text) }
+
+    override suspend fun answerConversationRequest(id: String, accepted: Boolean): Result<Unit> =
+        resultOf { remote.answerConversationRequest(id, accepted) }
+
     override suspend fun markRead(chatId: String, messageIds: List<String>): Result<Unit> = resultOf {
         remote.markRead(chatId, messageIds)
     }
@@ -53,7 +61,7 @@ class ChatRepositoryImpl(
         if (text.contains("Permission denied", ignoreCase = true) ||
             text.contains("PERMISSION_DENIED", ignoreCase = true)
         ) {
-            return "Нет доступа к чатам, правила базы ещё не открыты"
+            return "Firebase отклонил операцию. Проверьте доступ к чатам и запросам"
         }
         if (error is IllegalStateException && error.message?.startsWith("Нет ") == true) {
             return error.message.orEmpty()

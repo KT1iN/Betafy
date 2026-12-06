@@ -9,7 +9,9 @@ import com.betafy.feature.match.domain.SwipeLog
 import com.betafy.feature.match.domain.model.MatchLine
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -36,8 +38,10 @@ class MatchViewModel @Inject constructor(
     private val _state = MutableStateFlow(MatchUiState())
     val state: StateFlow<MatchUiState> = _state.asStateFlow()
     private var userId: String = ""
+    private val seenDeclines = mutableSetOf<String>()
 
     fun open(userId: String) {
+        if (this.userId != userId) seenDeclines.clear()
         this.userId = userId
         reload()
     }
@@ -79,14 +83,19 @@ class MatchViewModel @Inject constructor(
         }
     }
 
-    fun deliverIncoming(userId: String, deliver: (matchId: String, text: String) -> Unit) {
-        if (userId.isBlank()) return
-        viewModelScope.launch {
-            incoming(userId).onSuccess { items ->
-                items.forEach { deliver(it.matchId, it.text) }
-            }
-        }
+    fun observeNotices(userId: String) = incoming.observe(userId).retryWhen { _, attempt ->
+        delay((attempt + 1).coerceAtMost(6) * 5_000)
+        true
     }
+
+    fun refreshAfterDeclines(userId: String, ids: List<String>) {
+        if (this.userId == userId && userId.isNotBlank() && seenDeclines.addAll(ids)) reload()
+    }
+
+    suspend fun answerInterest(userId: String, id: String, accepted: Boolean): Result<String?> =
+        incoming.answer(userId, id, accepted).onSuccess {
+            if (this.userId == userId) reload()
+        }
 
     private suspend fun load(notice: String?) {
         _state.update { it.copy(loading = true, error = null, notice = notice, pendingKey = null) }

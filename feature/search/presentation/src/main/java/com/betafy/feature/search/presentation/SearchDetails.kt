@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -47,6 +48,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -538,7 +540,8 @@ fun PublicProfileScreen(
     uid: String,
     ownUid: String,
     back: () -> Unit,
-    openProfileTab: () -> Unit
+    openProfileTab: () -> Unit,
+    onSendRequest: suspend (String) -> Result<Unit>
 ) {
     var result by remember(role, uid) { mutableStateOf<Result<PublicProfile?>?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
@@ -546,7 +549,7 @@ fun PublicProfileScreen(
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val card = result?.getOrNull()
-    val unavailable = "Эта функция появится в следующей версии"
+    var requestOpen by rememberSaveable(uid) { mutableStateOf(false) }
     val isReader = role == SearchRole.READER
     val colors = MaterialTheme.colorScheme
     val brand = MaterialTheme.brandColors
@@ -571,16 +574,10 @@ fun PublicProfileScreen(
                         ) { Text("Редактировать", style = MaterialTheme.typography.titleMedium) }
                     } else {
                         Button(
-                            onClick = { scope.launch { snackbar.showSnackbar(unavailable) } },
+                            onClick = { requestOpen = true },
                             shape = CircleShape,
-                            modifier = Modifier.weight(1f).height(BetafySizes.buttonHeight)
-                        ) { Text("Пригласить", style = MaterialTheme.typography.titleMedium) }
-                        OutlinedButton(
-                            onClick = { scope.launch { snackbar.showSnackbar(unavailable) } },
-                            shape = CircleShape,
-                            border = BorderStroke(BetafySizes.borderStrong, colors.primary),
-                            modifier = Modifier.weight(1f).height(BetafySizes.buttonHeight)
-                        ) { Text("Написать", style = MaterialTheme.typography.titleMedium) }
+                            modifier = Modifier.weight(1f).heightIn(min = BetafySizes.buttonHeight)
+                        ) { Text("Отправить запрос на переписку", style = MaterialTheme.typography.titleMedium) }
                     }
                 }
             }
@@ -665,6 +662,17 @@ fun PublicProfileScreen(
                 }
             }
         }
+    }
+    if (requestOpen && card != null && uid != ownUid) {
+        ConversationRequestDialog(
+            recipient = card.name,
+            onDismiss = { requestOpen = false },
+            onSend = onSendRequest,
+            onSent = {
+                requestOpen = false
+                scope.launch { snackbar.showSnackbar("Запрос на переписку отправлен") }
+            }
+        )
     }
 }
 
