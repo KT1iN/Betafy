@@ -6,6 +6,7 @@ import com.betafy.feature.chats.data.ChatRepositoryImpl
 import com.betafy.feature.chats.data.LocalChatPreferencesStore
 import com.betafy.feature.chats.domain.ChatPreferencesStore
 import com.betafy.feature.chats.domain.ChatRepository
+import com.betafy.feature.chats.domain.ConversationRequests
 import com.betafy.feature.chats.domain.MarkMessagesReadUseCase
 import com.betafy.feature.chats.domain.ObserveChatsUseCase
 import com.betafy.feature.chats.domain.ObserveMessagesUseCase
@@ -54,6 +55,10 @@ object ChatModule {
     fun provideOpenChatUseCase(
         repository: ChatRepository
     ): OpenChatUseCase = OpenChatUseCase(repository)
+
+    @Provides
+    fun provideConversationRequests(repository: ChatRepository): ConversationRequests =
+        ConversationRequests(repository)
 
     @Provides
     fun provideSendMessageUseCase(

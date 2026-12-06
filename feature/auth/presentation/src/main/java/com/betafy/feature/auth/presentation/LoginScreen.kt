@@ -15,6 +15,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,6 +42,7 @@ fun LoginScreen(
     onAuthorized: () -> Unit,
     onRegisterClick: () -> Unit,
     registered: Boolean = false,
+    onForgotPassword: () -> Unit = {},
     viewModel: AuthViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -87,10 +90,10 @@ fun LoginScreen(
         AuthTextField(
             value = state.email,
             onValueChange = viewModel::onEmailChange,
-            label = "Электронная почта",
+            label = "Почта или @username",
             leadingIcon = Icons.Outlined.Email,
             keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Email,
+                keyboardType = KeyboardType.Text,
                 imeAction = ImeAction.Next
             )
         )
@@ -109,6 +112,10 @@ fun LoginScreen(
             ),
             keyboardActions = KeyboardActions(onDone = { viewModel.signIn() })
         )
+
+        TextButton(onClick = onForgotPassword, modifier = Modifier.align(Alignment.End)) {
+            Text("Забыли пароль?")
+        }
 
         state.error?.let {
             Spacer(Modifier.height(BetafySpacing.sm))

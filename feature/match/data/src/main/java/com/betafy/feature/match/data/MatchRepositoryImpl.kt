@@ -3,10 +3,12 @@ package com.betafy.feature.match.data
 import com.betafy.feature.match.domain.MatchRepository
 import com.betafy.feature.match.domain.model.MatchCatalog
 import com.betafy.feature.match.domain.model.NewMatch
+import com.google.firebase.database.ServerValue
 import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.supervisorScope
 
 class MatchRepositoryImpl(
@@ -74,15 +76,24 @@ class MatchRepositoryImpl(
 
     override suspend fun createMatch(match: NewMatch): Result<Unit> = resultOf {
         remote.createMatch(
+            match.requestId,
+            match.readerId,
             mapOf(
                 "request_id" to match.requestId,
                 "reader_id" to match.readerId,
                 "compatibility_score" to match.score,
                 "initiator_id" to match.initiatorId,
+                "recipient_id" to match.recipientId,
                 "status" to "ожидает",
-                "created_at" to match.createdAt
+                "created_at" to ServerValue.TIMESTAMP
             )
         )
+    }
+
+    override fun observeMatches() = remote.observeMatches().distinctUntilChanged()
+
+    override suspend fun answerMatch(id: String, status: String): Result<Unit> = resultOf {
+        remote.answerMatch(id, status)
     }
 
     private suspend inline fun <T> resultOf(block: suspend () -> T): Result<T> {

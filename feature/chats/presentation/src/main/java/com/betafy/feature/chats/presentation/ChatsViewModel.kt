@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.betafy.feature.chats.domain.ChatPreferences
 import com.betafy.feature.chats.domain.ChatPreferencesStore
+import com.betafy.feature.chats.domain.ConversationRequests
 import com.betafy.feature.chats.domain.MarkMessagesReadUseCase
 import com.betafy.feature.chats.domain.ObserveChatsUseCase
 import com.betafy.feature.chats.domain.ObserveMessagesUseCase
@@ -11,6 +12,7 @@ import com.betafy.feature.chats.domain.OpenChatUseCase
 import com.betafy.feature.chats.domain.SendMessageUseCase
 import com.betafy.feature.chats.domain.model.ChatMessage
 import com.betafy.feature.chats.domain.model.ChatSummary
+import com.betafy.feature.chats.domain.model.ConversationRequest
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
@@ -22,9 +24,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+
+data class ChatRequestNotice(val id: String, val senderId: String, val text: String)
 
 data class IncomingChat(
     val matchId: String,
@@ -61,6 +66,7 @@ class ChatsViewModel @Inject constructor(
     private val observeMessages: ObserveMessagesUseCase,
     private val openChat: OpenChatUseCase,
     private val sendMessage: SendMessageUseCase,
+    private val conversationRequests: ConversationRequests,
     private val markRead: MarkMessagesReadUseCase,
     private val preferencesStore: ChatPreferencesStore
 ) : ViewModel() {
@@ -76,6 +82,18 @@ class ChatsViewModel @Inject constructor(
     private var listJob: Job? = null
     private var messagesJob: Job? = null
     private var visible = false
+
+    fun observeRequests(userId: String) = conversationRequests.observe(userId)
+
+    suspend fun requestConversation(recipientId: String, text: String): Result<Unit> {
+        if (state.value.chats.any { it.peerId == recipientId }) {
+            return Result.failure(IllegalStateException("Чат уже есть, откройте его во вкладке «Чаты»"))
+        }
+        return conversationRequests.send(userId, recipientId, text)
+    }
+
+    suspend fun answerConversationRequest(id: String, accepted: Boolean): Result<String?> =
+        conversationRequests.answer(id, accepted)
 
     fun start(userId: String) {
         if (this.userId == userId && listJob?.isActive == true) return

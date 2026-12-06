@@ -1,6 +1,7 @@
 package com.betafy.feature.match.domain
 
 import com.betafy.feature.match.domain.model.MatchCatalog
+import com.betafy.feature.match.domain.model.PersonName
 import com.betafy.feature.match.domain.model.ReaderCard
 import com.betafy.feature.match.domain.model.RequestCard
 import com.betafy.feature.match.domain.model.StoredMatch
@@ -40,6 +41,25 @@ class MatchRulesTest {
         assertEquals(listOf("Ира" to 100, "Борис" to 52), pairs(waiting, "anna", at + SWIPE_WINDOW_MILLIS))
         val accepted = miniCatalog(matches = listOf(StoredMatch("m1", "req_north", "ira", "принят", createdAt = at)))
         assertEquals(listOf("Борис" to 52), pairs(accepted, "anna", at + SWIPE_WINDOW_MILLIS))
+    }
+
+    @Test
+    fun pendingRequestGoesToRecipientAndDeclineGoesOnlyToSender() {
+        val match = StoredMatch("m1", "req_north", "ira", "ожидает", initiatorId = "ira",
+            recipientId = "anna")
+        val catalog = miniCatalog(matches = listOf(match)).copy(
+            people = mapOf("anna" to PersonName(username = "anna"), "ira" to PersonName(username = "ira"))
+        )
+        assertEquals("m1", LoadIncomingInterestsUseCase.interests(catalog, "anna").single().matchId)
+        assertEquals(emptyList<Any>(), LoadIncomingInterestsUseCase.interests(catalog, "ira"))
+
+        val declined = catalog.copy(matches = listOf(match.copy(status = "отклонён")))
+        val answer = LoadIncomingInterestsUseCase.interests(declined, "ira").single()
+        assertEquals("Пользователь @anna отклонил ваш запрос", answer.text)
+        assertEquals(true, answer.declined)
+        assertEquals(emptyList<Any>(), LoadIncomingInterestsUseCase.interests(declined, "anna"))
+        assertEquals(emptyList<Any>(), LoadIncomingInterestsUseCase.interests(declined, "other"))
+        assertEquals(listOf("Северный свет" to 100), requests(declined, "ira"))
     }
 
     @Test

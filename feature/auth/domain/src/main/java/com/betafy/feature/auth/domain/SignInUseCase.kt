@@ -1,10 +1,10 @@
 package com.betafy.feature.auth.domain
 
 class SignInUseCase(private val repository: AuthRepository) {
-    suspend operator fun invoke(email: String, password: String): Result<String> {
-        if (email.isBlank() || password.isBlank()) {
-            return Result.failure(IllegalArgumentException("Заполните почту и пароль"))
+    suspend operator fun invoke(identifier: String, password: String): Result<String> {
+        if (identifier.isBlank() || password.isBlank()) {
+            return Result.failure(IllegalArgumentException("Введите почту или ник и пароль"))
         }
-        return repository.signIn(email.trim(), password)
+        return repository.signIn(identifier.trim(), password)
     }
 }

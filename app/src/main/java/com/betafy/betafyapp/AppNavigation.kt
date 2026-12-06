@@ -3,6 +3,7 @@ package com.betafy.betafyapp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -13,8 +14,11 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.betafy.feature.chats.domain.model.ConversationRequest
 import com.betafy.feature.chats.presentation.ChatsScreen
 import com.betafy.feature.chats.presentation.ChatsViewModel
+import com.betafy.feature.auth.presentation.SecuritySettingsScreen
+import com.betafy.feature.auth.presentation.PasswordResetScreen
 import com.betafy.feature.auth.presentation.LoginScreen
 import com.betafy.feature.auth.presentation.RegisterScreen
 import com.betafy.feature.auth.presentation.SessionViewModel
@@ -42,6 +46,8 @@ private const val SPLASH = "splash"
 private const val LOGIN = "login"
 private const val REGISTER = "register"
 private const val HOME = "home"
+private const val SECURITY = "security"
+private const val PASSWORD_RESET = "password_reset"
 
 private const val REGISTERED_KEY = "registered"
 
@@ -113,13 +119,24 @@ fun AppNavigation() {
                     navController.navigate(REGISTER)
                 },
 
-                registered = registered
+                registered = registered,
+                onForgotPassword = { navController.navigate(PASSWORD_RESET) }
             )
         }
 
         // ====================================================
         // REGISTER
         // ====================================================
+
+        composable(SECURITY) {
+            SecuritySettingsScreen(
+                onBack = { navController.popBackStack() },
+                onNameChanged = session::refreshUsername
+            )
+        }
+        composable(PASSWORD_RESET) {
+            PasswordResetScreen(onBack = { navController.popBackStack() })
+        }
 
         composable(REGISTER) {
 
@@ -166,23 +183,54 @@ fun AppNavigation() {
                     chats.start(userId.orEmpty())
                     inbox.open(userId.orEmpty())
                     session.refreshUsername()
-                    matching.deliverIncoming(userId.orEmpty()) { matchId, text ->
-                        inbox.ensure(userId.orEmpty(), NotificationKinds.INTEREST, text, matchId)
-                    }
                 }
             }
 
             val search: SearchViewModel = hiltViewModel()
             val uid = session.currentUserId().orEmpty()
+            val requestFlow = remember(chats, uid) { chats.observeRequests(uid) }
+            val requests by requestFlow.collectAsStateWithLifecycle(initialValue = emptyList())
+            val matchesFlow = remember(matching, uid) { matching.observeNotices(uid) }
+            val matchNotices by matchesFlow.collectAsStateWithLifecycle(initialValue = emptyList())
+            LaunchedEffect(uid, matchNotices) {
+                matching.refreshAfterDeclines(uid, matchNotices.filter { it.declined }.map { it.matchId })
+                matchNotices.forEach { notice ->
+                    val kind = if (notice.declined) NotificationKinds.REQUEST_DECLINED else NotificationKinds.INTEREST
+                    inbox.ensure(uid, kind, notice.text, notice.matchId)
+                }
+            }
+            LaunchedEffect(uid, requests) {
+                requests.forEach { request ->
+                    if (request.recipientId == uid && request.status == ConversationRequest.PENDING) {
+                        inbox.ensure(
+                            uid, NotificationKinds.CONVERSATION_REQUEST,
+                            "Вам предложили начать переписку", request.id
+                        )
+                    } else if (request.senderId == uid && request.status == ConversationRequest.DECLINED) {
+                        val nick = request.recipientUsername.trim().removePrefix("@")
+                        val who = if (nick.isBlank()) "Пользователь" else "Пользователь @$nick"
+                        inbox.ensure(uid, NotificationKinds.REQUEST_DECLINED, "$who отклонил ваш запрос", request.id)
+                    }
+                }
+            }
             NavigationScreen(
                 searchContent = { open, profile ->
                     SearchScreen(search, uid, { open(it.role == SearchRole.READER, it.uid) }, profile)
                 },
                 publicProfileContent = { reader, profileUid, back, profile ->
-                    PublicProfileScreen(search, if (reader) SearchRole.READER else SearchRole.AUTHOR, profileUid, uid, back, profile)
+                    PublicProfileScreen(
+                        model = search,
+                        role = if (reader) SearchRole.READER else SearchRole.AUTHOR,
+                        uid = profileUid,
+                        ownUid = uid,
+                        back = back,
+                        openProfileTab = profile,
+                        onSendRequest = { message -> chats.requestConversation(profileUid, message) }
+                    )
                 },
                 userName = userName,
                 chatsUnread = chatState.unread,
+                chatThreadOpen = chatState.opened != null,
                 profileContent = {
                     MyProfileRoute(
                         onLogout = {
@@ -192,6 +240,7 @@ fun AppNavigation() {
                                 launchSingleTop = true
                             }
                         },
+                        onOpenSecurity = { navController.navigate(SECURITY) },
                         onCreateReader = { navController.navigate(ProfileRoutes.create(ProfileKind.READER)) },
                         onCreateWriter = { navController.navigate(ProfileRoutes.create(ProfileKind.WRITER)) },
                         onOpenReaderSettings = { navController.navigate(ProfileRoutes.edit(ProfileKind.READER)) },
@@ -214,7 +263,15 @@ fun AppNavigation() {
                     NotificationBell(
                         accent = item.accent.colors().accent,
                         viewModel = inbox,
-                        onWrite = openChat
+                        onWrite = openChat,
+                        requestText = { id ->
+                            requests.firstOrNull {
+                                it.id == id && it.recipientId == uid && it.status == ConversationRequest.PENDING
+                            }?.text
+                        },
+                        canAnswerMatch = { id -> matchNotices.any { it.matchId == id && !it.declined } },
+                        onAnswerMatch = { id, accepted -> matching.answerInterest(uid, id, accepted) },
+                        onAnswerRequest = chats::answerConversationRequest
                     )
                 }
             )

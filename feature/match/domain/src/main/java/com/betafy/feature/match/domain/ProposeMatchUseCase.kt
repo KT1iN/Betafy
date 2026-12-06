@@ -18,6 +18,7 @@ class ProposeMatchUseCase(
                 requestId = requestId,
                 readerId = readerId,
                 initiatorId = userId,
+                recipientId = line.counterpartId,
                 score = line.score.toDouble(),
                 createdAt = System.currentTimeMillis()
             )

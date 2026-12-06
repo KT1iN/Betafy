@@ -48,6 +48,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
@@ -275,6 +278,12 @@ private fun ChatThread(
     onSend: () -> Unit
 ) {
     val listState = rememberLazyListState()
+    val composerFocus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(opened.summary.id) {
+        composerFocus.requestFocus()
+        keyboard?.show()
+    }
     LaunchedEffect(opened.messages.size) {
         if (opened.messages.isNotEmpty()) listState.animateScrollToItem(opened.messages.lastIndex)
     }
@@ -346,7 +355,7 @@ private fun ChatThread(
             OutlinedTextField(
                 value = opened.draft,
                 onValueChange = onDraft,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).focusRequester(composerFocus),
                 placeholder = { Text("Сообщение") },
                 shape = MaterialTheme.shapes.extraLarge,
                 keyboardOptions = KeyboardOptions(),
