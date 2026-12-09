@@ -57,6 +57,7 @@ class FirebaseSearchRepository(private val database: FirebaseDatabase) : SearchR
                     username = username,
                     wordCount = row.text("word_count").toIntOrNull() ?: 0,
                     language = row.text("language"),
+                    copyrightTypes = row.stringList("copyright_types"),
                     genres = links.child(id).children.mapNotNull { link ->
                         if (link.value == true) genreNames[link.key] else null
                     }
@@ -113,7 +114,8 @@ class FirebaseSearchRepository(private val database: FirebaseDatabase) : SearchR
             maxWords = row.text("max_word_count").toIntOrNull() ?: 0,
             available = row.child("is_available").value == true,
             cooperation = row.text("cooperation_type"),
-            price = row.text("price").toDoubleOrNull() ?: 0.0
+            price = row.text("price").toDoubleOrNull() ?: 0.0,
+            copyrightTypes = row.stringList("copyright_types")
         )
     }
 
@@ -122,6 +124,9 @@ class FirebaseSearchRepository(private val database: FirebaseDatabase) : SearchR
             val id = child.value as? String ?: return@mapNotNull null
             names[id]?.let { id to it }
         }.toMap()
+
+    private fun DataSnapshot.stringList(field: String): List<String> =
+        child(field).children.mapNotNull { it.value as? String }.filter(String::isNotBlank)
 
     private fun DataSnapshot.text(field: String): String =
         child(field).value?.toString()?.trim().orEmpty()

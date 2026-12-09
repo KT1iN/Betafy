@@ -7,5 +7,6 @@ data class NewWork(
     val wordCount: Int,
     val language: String,
     val status: String,
-    val genreIds: List<String>
+    val genreIds: List<String>,
+    val copyrightTypes: List<String> = emptyList()
 )

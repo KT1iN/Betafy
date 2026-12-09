@@ -26,7 +26,8 @@ data class ReaderProfileInfo(
     val matchesCount: Int,
     val reviews: List<ReviewInfo>,
     val genreIds: List<String> = emptyList(),
-    val feedbackTypeIds: List<String> = emptyList()
+    val feedbackTypeIds: List<String> = emptyList(),
+    val copyrightTypes: List<String> = emptyList()
 ) {
     val rating: Double?
         get() = reviews.takeIf { it.isNotEmpty() }?.map { it.rating }?.average()
@@ -38,7 +39,9 @@ data class WorkInfo(
     val wordCount: Int?,
     val language: String,
     val status: String,
-    val genres: List<String>
+    val genres: List<String>,
+    val copyrightTypes: List<String> = emptyList(),
+    val hasOpenBetaRequest: Boolean = false
 )
 
 data class RequestInfo(

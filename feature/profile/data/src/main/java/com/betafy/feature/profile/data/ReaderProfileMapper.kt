@@ -15,7 +15,8 @@ object ReaderProfileMapper {
         COOPERATION_TYPE to profile.cooperationType,
         PRICE to profile.price,
         GENRE_IDS to profile.genreIds,
-        FEEDBACK_TYPE_IDS to profile.feedbackTypeIds
+        FEEDBACK_TYPE_IDS to profile.feedbackTypeIds,
+        COPYRIGHT_TYPES to profile.copyrightTypes
     )
 
     fun fromMap(userId: String, raw: Map<String, Any?>): ReaderProfile = ReaderProfile(
@@ -28,9 +29,11 @@ object ReaderProfileMapper {
         cooperationType = raw[COOPERATION_TYPE]?.toString().orEmpty(),
         price = raw[PRICE].asDouble(),
         genreIds = raw[GENRE_IDS].asStringList(),
-        feedbackTypeIds = raw[FEEDBACK_TYPE_IDS].asStringList()
+        feedbackTypeIds = raw[FEEDBACK_TYPE_IDS].asStringList(),
+        copyrightTypes = raw[COPYRIGHT_TYPES].asStringList()
     )
 
+    private const val COPYRIGHT_TYPES = "copyright_types"
     private const val USER_ID = "user_id"
     private const val BIO = "bio"
     private const val EXPERIENCE_LEVEL = "experience_level"

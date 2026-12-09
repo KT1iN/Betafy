@@ -22,12 +22,12 @@ object MatchSnapshotParser {
         genres: Map<String, Any?>,
         feedbackTypes: Map<String, Any?>
     ): MatchCatalog {
-        val ids = (betaReaders.keys + appReaders.keys).filter { it.isNotBlank() }
+        val ids = (betaReaders.keys + appReaders.keys).filter { it.isNotBlank() }.distinct()
         val readers = ids.mapNotNull { id ->
             val schema = betaReaders[id].asRecord()
             val app = appReaders[id].asRecord()
-            val raw = schema ?: app ?: return@mapNotNull null
-            val fallback = if (schema != null) app else null
+            val raw = app ?: schema ?: return@mapNotNull null
+            val fallback = if (app != null) schema else null
             ReaderCard(
                 userId = raw["user_id"]?.toString().takeUnless { it.isNullOrBlank() } ?: id,
                 experienceLevel = text(raw, fallback, "experience_level"),
@@ -38,8 +38,11 @@ object MatchSnapshotParser {
                     else -> raw["is_available"].asBoolean()
                 },
                 cooperationType = text(raw, fallback, "cooperation_type"),
-                genreIds = links(readerGenres, id).ifEmpty { raw["genre_ids"].asStringList().ifEmpty { fallback?.get("genre_ids").asStringList() } },
-                feedbackTypeIds = links(readerFeedback, id).ifEmpty {
+                copyrightTypes = raw["copyright_types"].asStringList(),
+                genreIds = if (app?.containsKey("genre_ids") == true) app["genre_ids"].asStringList()
+                    else links(readerGenres, id).ifEmpty { raw["genre_ids"].asStringList().ifEmpty { fallback?.get("genre_ids").asStringList() } },
+                feedbackTypeIds = if (app?.containsKey("feedback_type_ids") == true) app["feedback_type_ids"].asStringList()
+                    else links(readerFeedback, id).ifEmpty {
                     raw["feedback_type_ids"].asStringList().ifEmpty { fallback?.get("feedback_type_ids").asStringList() }
                 }
             )
@@ -52,7 +55,8 @@ object MatchSnapshotParser {
                 title = raw["title"]?.toString().orEmpty(),
                 wordCount = raw["word_count"].asInt(),
                 language = raw["language"]?.toString().orEmpty(),
-                genreIds = links(workGenres, id).ifEmpty { raw["genre_ids"].asStringList() }
+                genreIds = links(workGenres, id).ifEmpty { raw["genre_ids"].asStringList() },
+                copyrightTypes = raw["copyright_types"].asStringList()
             )
         }
         val requestCards = requests.mapNotNull { (id, value) ->
@@ -63,6 +67,7 @@ object MatchSnapshotParser {
                 cooperationType = raw["cooperation_type"]?.toString().orEmpty(),
                 status = raw["status"]?.toString().orEmpty(),
                 deadline = raw["deadline"]?.toString().orEmpty(),
+                description = raw["description"]?.toString().orEmpty(),
                 feedbackTypeIds = links(requestFeedback, id).ifEmpty { raw["feedback_type_ids"].asStringList() }
             )
         }

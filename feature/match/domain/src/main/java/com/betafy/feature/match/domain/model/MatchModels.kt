@@ -8,7 +8,8 @@ data class ReaderCard(
     val isAvailable: Boolean,
     val cooperationType: String,
     val genreIds: List<String>,
-    val feedbackTypeIds: List<String>
+    val feedbackTypeIds: List<String>,
+    val copyrightTypes: List<String> = emptyList()
 )
 
 data class WorkCard(
@@ -17,7 +18,8 @@ data class WorkCard(
     val title: String,
     val wordCount: Int,
     val language: String,
-    val genreIds: List<String>
+    val genreIds: List<String>,
+    val copyrightTypes: List<String> = emptyList()
 )
 
 data class RequestCard(
@@ -26,7 +28,8 @@ data class RequestCard(
     val cooperationType: String,
     val status: String,
     val deadline: String,
-    val feedbackTypeIds: List<String>
+    val feedbackTypeIds: List<String>,
+    val description: String = ""
 )
 
 data class StoredMatch(
@@ -80,7 +83,8 @@ data class MatchLine(
     val lastName: String = "",
     val wordCount: Int = 0,
     val traits: List<MatchTrait> = emptyList(),
-    val counterpartId: String = ""
+    val counterpartId: String = "",
+    val requestDescription: String = ""
 ) {
     val key: String = "$requestId|$readerId"
 }

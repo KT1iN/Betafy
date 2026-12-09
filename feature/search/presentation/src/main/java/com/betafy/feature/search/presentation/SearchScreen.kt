@@ -82,7 +82,7 @@ fun SearchScreen(
     val showPeople = mode != SearchMode.BOOKS
     val bothRoles = mode == SearchMode.ALL || mode == SearchMode.PEOPLE
     val showBooks = mode == SearchMode.ALL || mode == SearchMode.BOOKS
-    val canFilter = mode == SearchMode.READERS || mode == SearchMode.AUTHORS
+    val canFilter = mode == SearchMode.READERS || mode == SearchMode.AUTHORS || mode == SearchMode.BOOKS
     val filters = model.filters
     val active = if (canFilter) filterLabels(filters, catalog) else emptyList()
     val cards = remember(catalog, mode, model.role, model.appliedQuery, filters, model.sort) {
@@ -95,8 +95,8 @@ fun SearchScreen(
             filterProfiles(people, model.role, model.appliedQuery, filters, model.sort)
         }
     }
-    val books = remember(catalog, model.appliedQuery) {
-        filterBooks(catalog?.books.orEmpty(), model.appliedQuery)
+    val books = remember(catalog, model.appliedQuery, mode, filters) {
+        filterBooks(catalog?.books.orEmpty(), model.appliedQuery, if (mode == SearchMode.BOOKS) filters else SearchFilters())
     }
     val list = rememberLazyListState()
     LaunchedEffect(mode, model.role, model.appliedQuery, filters, model.sort) { list.scrollToItem(0) }
@@ -355,7 +355,8 @@ fun SearchScreen(
                                 language = book.language,
                                 wordCount = book.wordCount,
                                 genres = book.genres,
-                                description = book.description
+                                description = book.description,
+                                copyrightTypes = book.copyrightTypes
                             )
                         }
                         if (books.size > model.visibleBooks) item {
@@ -539,7 +540,8 @@ private fun BookCard(
     language: String,
     wordCount: Number?,
     genres: Collection<String>,
-    description: String
+    description: String,
+    copyrightTypes: List<String>
 ) {
     val colors = MaterialTheme.colorScheme
     val brand = MaterialTheme.brandColors
@@ -584,6 +586,13 @@ private fun BookCard(
                 if (meta.isNotBlank()) {
                     Text(
                         text = meta,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant
+                    )
+                }
+                if (copyrightTypes.isNotEmpty()) {
+                    Text(
+                        text = "Авторское право: ${copyrightTypes.joinToString()}",
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant
                     )

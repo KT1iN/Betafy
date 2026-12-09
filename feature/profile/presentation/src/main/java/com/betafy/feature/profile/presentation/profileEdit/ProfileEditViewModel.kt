@@ -96,6 +96,7 @@ class ProfileEditViewModel @Inject constructor(
                                         if (p % 1.0 == 0.0) p.toLong().toString() else p.toString()
                                     }.orEmpty(),
                                     selectedGenreIds = r.genreIds.toSet(),
+                                    copyrightTypes = r.copyrightTypes.toSet(),
                                     selectedFeedbackTypeIds = r.feedbackTypeIds.toSet()
                                 )
                             } ?: base.copy(error = "Профиль ридера не найден")
@@ -126,6 +127,11 @@ class ProfileEditViewModel @Inject constructor(
     fun onAvailableChange(v: Boolean) = _state.update { it.copy(isAvailable = v) }
     fun onCooperationChange(v: String) = _state.update { it.copy(cooperationType = v, error = null) }
     fun onPriceChange(v: String) = _state.update { it.copy(price = v, error = null) }
+
+    fun toggleCopyrightType(value: String) = _state.update {
+        val selected = it.copyrightTypes
+        it.copy(copyrightTypes = if (value in selected) selected - value else selected + value, error = null)
+    }
 
     fun toggleGenre(id: String) = _state.update {
         val s = it.selectedGenreIds

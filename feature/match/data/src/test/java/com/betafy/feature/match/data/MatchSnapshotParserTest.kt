@@ -6,6 +6,25 @@ import org.junit.Test
 
 class MatchSnapshotParserTest {
     @Test
+    fun currentProfileOverridesStaleLegacyAvailabilityAndPreferences() {
+        val catalog = MatchSnapshotParser.parse(
+            betaReaders = mapOf("reader" to mapOf("is_available" to false, "preferred_language" to "English")),
+            appReaders = mapOf("reader" to mapOf(
+                "is_available" to true, "preferred_language" to "Русский",
+                "genre_ids" to listOf("new"), "feedback_type_ids" to listOf("plot")
+            )),
+            readerGenres = mapOf("reader" to mapOf("old" to true)),
+            readerFeedback = emptyMap(), works = emptyMap(), workGenres = emptyMap(),
+            requests = emptyMap(), requestFeedback = emptyMap(), matches = emptyMap(),
+            users = emptyMap(), genres = emptyMap(), feedbackTypes = emptyMap()
+        )
+        val reader = catalog.readers.single()
+        assertEquals(true, reader.isAvailable)
+        assertEquals("Русский", reader.preferredLanguage)
+        assertEquals(listOf("new"), reader.genreIds)
+    }
+
+    @Test
     fun readsSchemaTablesAndAppProfile() {
         val catalog = MatchSnapshotParser.parse(
             betaReaders = mapOf(
@@ -45,7 +64,8 @@ class MatchSnapshotParserTest {
                     "work_id" to "north",
                     "cooperation_type" to "бесплатно",
                     "status" to "Открыт",
-                    "deadline" to "2026-12-20"
+                    "deadline" to "2026-12-20",
+                    "description" to "Проверьте мотивацию персонажей"
                 )
             ),
             requestFeedback = mapOf("req_north" to mapOf("writer_id" to "anna", "plot" to true, "characters" to true)),
@@ -61,6 +81,8 @@ class MatchSnapshotParserTest {
         val board = MatchBoardBuilder.build(catalog, "anna", "2026-11-22")
         assertEquals(listOf("Ира" to 100), board.writerLines.map { it.counterpart to it.score })
         assertEquals("Фэнтези, Детектив · бесплатно · 40000 слов · Сюжет, Персонажи", board.writerLines.first().caption)
+        val readerBoard = MatchBoardBuilder.build(catalog, "ira", "2026-11-22")
+        assertEquals("Проверьте мотивацию персонажей", readerBoard.readerLines.single().requestDescription)
         val labels = board.writerLines.first().traits.map { it.label }
         assertEquals(listOf("Жанр: Фэнтези", "Жанр: Детектив"), labels.filter { it.startsWith("Жанр") })
         assertEquals(listOf("Интерес: Сюжет", "Интерес: Персонажи"), labels.filter { it.startsWith("Интерес") })

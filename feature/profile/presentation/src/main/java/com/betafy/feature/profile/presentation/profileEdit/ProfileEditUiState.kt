@@ -20,6 +20,7 @@ data class ProfileEditUiState(
     val genres: List<Genre> = emptyList(),
     val feedbackTypes: List<FeedbackType> = emptyList(),
     val selectedGenreIds: Set<String> = emptySet(),
+    val copyrightTypes: Set<String> = emptySet(),
     val selectedFeedbackTypeIds: Set<String> = emptySet(),
     val isLoading: Boolean = false,
     val loaded: Boolean = false,
@@ -47,7 +48,8 @@ data class ProfileEditUiState(
         cooperationType = cooperationType,
         price = price.replace(',', '.').toDoubleOrNull() ?: 0.0,
         genreIds = selectedGenreIds.toList(),
-        feedbackTypeIds = selectedFeedbackTypeIds.toList()
+        feedbackTypeIds = selectedFeedbackTypeIds.toList(),
+        copyrightTypes = copyrightTypes.toList()
     )
 
     fun toWriter(): WriterProfile = WriterProfile(

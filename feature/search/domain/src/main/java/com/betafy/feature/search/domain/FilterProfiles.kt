@@ -7,7 +7,8 @@ data class SearchFilters(
     val minWords: Int = 0,
     val availableOnly: Boolean = false,
     val language: String? = null,
-    val experience: Set<String> = emptySet()
+    val experience: Set<String> = emptySet(),
+    val copyrightTypes: Set<String> = emptySet()
 )
 
 fun filterProfiles(
@@ -38,7 +39,8 @@ private fun PublicProfile.matchesReaderFilters(filters: SearchFilters): Boolean 
         maxWords >= filters.minWords &&
         (filters.genres.isEmpty() || genres.keys.any { it in filters.genres }) &&
         (filters.competencies.isEmpty() || competencies.keys.any { it in filters.competencies }) &&
-        (filters.cooperation.isEmpty() || cooperation.normalized() in filters.cooperation)
+        (filters.cooperation.isEmpty() || cooperation.normalized() in filters.cooperation) &&
+        (filters.copyrightTypes.isEmpty() || copyrightTypes.any { saved -> filters.copyrightTypes.any { it.trim().equals(saved.trim(), ignoreCase = true) } })
 
 private fun PublicProfile.matchesWords(words: List<String>): Boolean {
     if (words.isEmpty()) return true
@@ -46,12 +48,14 @@ private fun PublicProfile.matchesWords(words: List<String>): Boolean {
     return words.all { word -> matchesWord(word, username, fields) }
 }
 
-fun filterBooks(books: List<SearchBook>, query: String): List<SearchBook> {
+fun filterBooks(books: List<SearchBook>, query: String, filters: SearchFilters = SearchFilters()): List<SearchBook> {
     val words = query.searchWords()
     return books.filter { book ->
         val fields = (listOf(book.title, book.description, book.author, book.username) + book.genres)
             .map(String::normalized)
-        words.all { word -> matchesWord(word, book.username, fields) }
+        (filters.language == null || book.language == filters.language) &&
+            (filters.copyrightTypes.isEmpty() || book.copyrightTypes.any { saved -> filters.copyrightTypes.any { it.trim().equals(saved.trim(), ignoreCase = true) } }) &&
+            words.all { word -> matchesWord(word, book.username, fields) }
     }.sortedBy { it.title.normalized() }
 }
 

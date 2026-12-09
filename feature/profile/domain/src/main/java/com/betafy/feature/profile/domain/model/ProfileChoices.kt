@@ -16,5 +16,6 @@ object ProfileChoices {
         "бесплатно",
         "платно"
     )
+    val copyrightTypes = listOf("ориджинал", "фанфик")
     const val PAID = "платно"
 }

@@ -18,7 +18,8 @@ class ReaderProfileMapperTest {
             cooperationType = "платно",
             price = 1500.0,
             genreIds = listOf("g1", "g2"),
-            feedbackTypeIds = listOf("f1")
+            feedbackTypeIds = listOf("f1"),
+            copyrightTypes = listOf("ориджинал", "фанфик")
         )
 
         val restored = ReaderProfileMapper.fromMap("uid-1", ReaderProfileMapper.toMap(profile))
@@ -38,13 +39,15 @@ class ReaderProfileMapperTest {
             "cooperation_type" to "бартер",
             "price" to 0L,
             "genre_ids" to mapOf("0" to "g1", "1" to "g2"),
-            "feedback_type_ids" to mapOf("0" to "f1")
+            "feedback_type_ids" to mapOf("0" to "f1"),
+            "copyright_types" to mapOf("0" to "фанфик")
         )
 
         val profile = ReaderProfileMapper.fromMap("uid-1", raw)
 
         assertEquals(listOf("g1", "g2"), profile.genreIds)
         assertEquals(listOf("f1"), profile.feedbackTypeIds)
+        assertEquals(listOf("фанфик"), profile.copyrightTypes)
         assertEquals(10, profile.maxWordCount)
         assertEquals(0.0, profile.price, 0.0)
     }

@@ -48,6 +48,7 @@ object MatchRules {
         if (reader.userId == work.writerId) return null
         if (blocked(matches, request.id, reader.userId, now)) return null
         if (!sameLanguage(work.language, reader.preferredLanguage)) return null
+        if (!copyrightCompatible(work.copyrightTypes, reader.copyrightTypes)) return null
         val volume = volumeFactor(work.wordCount, reader.maxWordCount)
         if (volume is Factor.Reject) return null
         val genres = coverage(work.genreIds, reader.genreIds)
@@ -84,6 +85,12 @@ object MatchRules {
         if (value == ACCEPTED) return true
         if (value != WAITING) return false
         return swipeStillHidden(match.createdAt, now)
+    }
+
+    private fun copyrightCompatible(workTypes: List<String>, readerTypes: List<String>): Boolean {
+        val accepted = readerTypes.map { it.trim().lowercase() }.filter(String::isNotEmpty).toSet()
+        if (accepted.isEmpty()) return true
+        return workTypes.any { it.trim().lowercase() in accepted }
     }
 
     private fun sameLanguage(workLanguage: String, readerLanguage: String): Boolean {

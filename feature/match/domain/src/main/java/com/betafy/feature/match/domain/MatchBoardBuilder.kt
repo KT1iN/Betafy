@@ -62,6 +62,7 @@ object MatchBoardBuilder {
             counterpart = visible,
             score = score,
             caption = caption(catalog, work, request),
+            requestDescription = request.description.trim(),
             writerSide = writerSide,
             counterpartId = counterpartId,
             username = username,
@@ -83,6 +84,12 @@ object MatchBoardBuilder {
         val requestFeedback = request.feedbackTypeIds.map { it.trim() }.filter { it.isNotEmpty() }.toSet()
         val readerFeedback = reader.feedbackTypeIds.map { it.trim() }.filter { it.isNotEmpty() }
         val shared = mutableListOf<MatchTrait>()
+        val sharedCopyright = work.copyrightTypes.filter { type ->
+            reader.copyrightTypes.any { it.trim().equals(type.trim(), ignoreCase = true) }
+        }
+        if (sharedCopyright.isNotEmpty()) {
+            shared += MatchTrait("Авторское право: ${sharedCopyright.joinToString()}", true)
+        }
         val rest = mutableListOf<MatchTrait>()
         readerGenres.forEach { id ->
             val name = catalog.genreNames[id]?.takeIf { it.isNotBlank() } ?: id
@@ -123,6 +130,7 @@ object MatchBoardBuilder {
         val feedback = request.feedbackTypeIds.map { catalog.feedbackNames[it] ?: it }.filter { it.isNotBlank() }
         return listOf(
             genres.joinToString(", "),
+            work.copyrightTypes.joinToString(", "),
             request.cooperationType.trim(),
             if (work.wordCount > 0) "${work.wordCount} слов" else "",
             feedback.joinToString(", ")
