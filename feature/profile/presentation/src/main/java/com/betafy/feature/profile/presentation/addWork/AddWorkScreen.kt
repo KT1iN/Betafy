@@ -48,6 +48,7 @@ import com.betafy.betafyapp.core.uikit.theme.BetafySpacing
 import com.betafy.feature.profile.domain.model.ProfileChoices
 import com.betafy.feature.profile.domain.model.WorkChoices
 import com.betafy.feature.profile.presentation.profileEdit.GenresCard
+import com.betafy.feature.profile.presentation.profileEdit.CopyrightTypeSelector
 
 @Composable
 fun AddWorkRoute(
@@ -70,6 +71,7 @@ fun AddWorkRoute(
         onLanguageChange = viewModel::onLanguageChange,
         onStatusChange = viewModel::onStatusChange,
         onToggleGenre = viewModel::toggleGenre,
+        onToggleCopyrightType = viewModel::toggleCopyrightType,
         onReloadGenres = viewModel::loadGenres,
         onSave = viewModel::save
     )
@@ -85,6 +87,7 @@ fun AddWorkScreen(
     onLanguageChange: (String) -> Unit,
     onStatusChange: (String) -> Unit,
     onToggleGenre: (String) -> Unit,
+    onToggleCopyrightType: (String) -> Unit = {},
     onReloadGenres: () -> Unit,
     onSave: () -> Unit
 ) {
@@ -161,6 +164,11 @@ fun AddWorkScreen(
                 value = state.language,
                 options = ProfileChoices.languages,
                 onSelect = onLanguageChange
+            )
+
+            CopyrightTypeSelector(
+                selected = state.copyrightTypes,
+                onToggle = onToggleCopyrightType
             )
 
             Text(

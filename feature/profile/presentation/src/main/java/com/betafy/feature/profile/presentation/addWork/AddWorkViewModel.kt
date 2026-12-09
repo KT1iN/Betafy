@@ -22,6 +22,7 @@ data class AddWorkUiState(
     val status: String = "",
     val genres: List<Genre> = emptyList(),
     val selectedGenreIds: Set<String> = emptySet(),
+    val copyrightTypes: Set<String> = emptySet(),
     val isGenresLoading: Boolean = true,
     val isSaving: Boolean = false,
     val error: String? = null,
@@ -63,6 +64,11 @@ class AddWorkViewModel @Inject constructor(
     fun onLanguageChange(v: String) = _state.update { it.copy(language = v, error = null) }
     fun onStatusChange(v: String) = _state.update { it.copy(status = v, error = null) }
 
+    fun toggleCopyrightType(value: String) = _state.update {
+        val selected = it.copyrightTypes
+        it.copy(copyrightTypes = if (value in selected) selected - value else selected + value, error = null)
+    }
+
     fun toggleGenre(id: String) = _state.update {
         val s = it.selectedGenreIds
         it.copy(selectedGenreIds = if (id in s) s - id else s + id, error = null)
@@ -80,7 +86,8 @@ class AddWorkViewModel @Inject constructor(
                     wordCount = s.wordCount.toIntOrNull() ?: 0,
                     language = s.language,
                     status = s.status,
-                    genreIds = s.selectedGenreIds.toList()
+                    genreIds = s.selectedGenreIds.toList(),
+                    copyrightTypes = s.copyrightTypes.toList()
                 )
             )
                 .onSuccess { _state.update { it.copy(isSaving = false, saved = true) } }

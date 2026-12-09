@@ -104,7 +104,8 @@ class MyProfileRepositoryImpl @Inject constructor(
                 matchesCount = readerMatchIds.size,
                 reviews = readerReviews.map { it.toInfo(authorNames) },
                 genreIds = readerSnap.idList(N.GENRE_IDS),
-                feedbackTypeIds = readerSnap.idList(N.FEEDBACK_TYPE_IDS)
+                feedbackTypeIds = readerSnap.idList(N.FEEDBACK_TYPE_IDS),
+                copyrightTypes = readerSnap.idList("copyright_types")
             )
         } else {
             null
@@ -119,15 +120,22 @@ class MyProfileRepositoryImpl @Inject constructor(
                         node(N.BETA_REQUESTS).orderByChild(N.WORK_ID).equalTo(id).snapshot()
                     }
                     val title = work.text(N.TITLE)
+                    val requestRows = requestsDeferred.await().children.toList()
+                    val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
                     val info = WorkInfo(
                         id = id,
                         title = title,
                         wordCount = work.number(N.WORD_COUNT)?.toInt(),
                         language = work.text(N.LANGUAGE),
                         status = work.text(N.STATUS),
+                        copyrightTypes = work.idList("copyright_types"),
+                        hasOpenBetaRequest = requestRows.any {
+                            it.text(N.STATUS).equals("Открыт", ignoreCase = true) &&
+                                (it.text(N.DEADLINE).isBlank() || it.text(N.DEADLINE).take(10) >= today)
+                        },
                         genres = genresDeferred.await().children.mapNotNull { genreNames[it.key] }
                     )
-                    val requests = requestsDeferred.await().children.map {
+                    val requests = requestRows.map {
                         RequestInfo(
                             id = it.key.orEmpty(),
                             workTitle = title,

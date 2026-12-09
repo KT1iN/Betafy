@@ -1,6 +1,7 @@
 package com.betafy.feature.profile.data
 
 import com.betafy.feature.profile.data.ProfileNodes as N
+import com.betafy.feature.profile.domain.BetaReadingDraft
 import com.betafy.feature.profile.domain.model.NewWork
 import com.betafy.feature.profile.domain.repository.WorksRepository
 import com.google.firebase.auth.FirebaseAuth
@@ -41,6 +42,7 @@ class WorksRepositoryImpl @Inject constructor(
                 N.WORD_COUNT to work.wordCount,
                 N.LANGUAGE to work.language,
                 N.STATUS to work.status,
+                "copyright_types" to work.copyrightTypes,
                 CREATED_AT to ServerValue.TIMESTAMP
             )
             work.genreIds.forEach { genreId ->
@@ -61,6 +63,59 @@ class WorksRepositoryImpl @Inject constructor(
             } else {
                 "Не удалось сохранить книгу"
             }
+            Result.failure(IllegalStateException(message))
+        }
+    }
+
+    override suspend fun openBetaReading(draft: BetaReadingDraft): Result<String> {
+        val uid = auth.currentUser?.uid
+            ?: return Result.failure(IllegalStateException("Нужно войти в аккаунт"))
+        draft.problem()?.let { return Result.failure(IllegalArgumentException(it)) }
+        return try {
+            val id = withTimeout(TIMEOUT_MS) {
+                val root = database.reference
+                val work = root.child(N.WORKS).child(draft.workId).get().await()
+                check(work.child(N.WRITER_ID).value == uid) { "Открыть бета-чтение может только автор книги" }
+                val existing = root.child(N.BETA_REQUESTS)
+                    .orderByChild(N.WORK_ID).equalTo(draft.workId).get().await()
+                val open = existing.children.firstOrNull {
+                    it.child(N.STATUS).value?.toString()?.equals("Открыт", ignoreCase = true) == true &&
+                        it.child(N.DEADLINE).value?.toString().orEmpty().let { day ->
+                            day.isBlank() || day.take(10) >= java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+                        }
+                }
+                if (open != null) return@withTimeout open.key.orEmpty()
+                val usedKeys = existing.children.mapNotNull { it.key }.toSet()
+                val prefix = "work_" + draft.workId
+                var requestKey = prefix
+                var sequence = 0
+                while (requestKey in usedKeys) {
+                    sequence += 1
+                    requestKey = "${prefix}_$sequence"
+                }
+                val ref = root.child(N.BETA_REQUESTS).child(requestKey)
+                ref.setValue(
+                    mapOf(
+                        N.WORK_ID to draft.workId,
+                        N.WRITER_ID to uid,
+                        N.DESCRIPTION to draft.description,
+                        N.COOPERATION_TYPE to draft.cooperationType,
+                        N.STATUS to "Открыт",
+                        N.DEADLINE to "",
+                        CREATED_AT to ServerValue.TIMESTAMP
+                    )
+                ).await()
+                ref.key ?: error("Не удалось создать запрос")
+            }
+            Result.success(id)
+        } catch (error: TimeoutCancellationException) {
+            Result.failure(IllegalStateException("Нет связи с базой. Проверьте интернет"))
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            val message = if (error.message.orEmpty().contains("permission", ignoreCase = true)) {
+                "Не удалось открыть бета-чтение: проверьте доступ к заявкам"
+            } else error.message ?: "Не удалось открыть бета-чтение"
             Result.failure(IllegalStateException(message))
         }
     }

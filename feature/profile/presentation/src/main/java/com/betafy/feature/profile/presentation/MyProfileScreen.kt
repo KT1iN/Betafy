@@ -48,6 +48,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -78,6 +79,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.betafy.betafyapp.core.uikit.components.CopyrightHelpButton
 import com.betafy.betafyapp.core.uikit.components.InfoRow
 import com.betafy.betafyapp.core.uikit.components.LetterAvatar
 import com.betafy.betafyapp.core.uikit.components.ProfileHero
@@ -110,9 +112,12 @@ fun MyProfileRoute(
     onOpenWriterSettings: () -> Unit = {},
     onOpenFaq: () -> Unit = {},
     onAddWork: () -> Unit = {},
+    preferWriter: Boolean = false,
+    onWriterPreferenceConsumed: () -> Unit = {},
     viewModel: MyProfileViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    var betaWork by remember { mutableStateOf<WorkInfo?>(null) }
 
     // Перезагружаем профиль при каждом возвращении на экран (например, после редактирования)
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -126,6 +131,8 @@ fun MyProfileRoute(
 
     MyProfileScreen(
         state = state,
+        preferWriter = preferWriter,
+        onWriterPreferenceConsumed = onWriterPreferenceConsumed,
         onRetry = viewModel::refresh,
         onCreateReader = onCreateReader,
         onCreateWriter = onCreateWriter,
@@ -134,8 +141,17 @@ fun MyProfileRoute(
         onOpenReaderSettings = onOpenReaderSettings,
         onOpenWriterSettings = onOpenWriterSettings,
         onOpenFaq = onOpenFaq,
-        onAddWork = onAddWork
+        onAddWork = onAddWork,
+        onOpenBetaReading = { betaWork = it }
     )
+    betaWork?.let { work ->
+        BetaReadingDialog(
+            work = work,
+            onDismiss = { betaWork = null },
+            onSubmit = { description, cooperation -> viewModel.openBetaReading(work.id, description, cooperation) },
+            onOpened = { betaWork = null; viewModel.refresh() }
+        )
+    }
 }
 
 @Composable
@@ -149,11 +165,20 @@ fun MyProfileScreen(
     onOpenReaderSettings: () -> Unit = {},
     onOpenWriterSettings: () -> Unit = {},
     onOpenFaq: () -> Unit = {},
-    onAddWork: () -> Unit = {}
+    onAddWork: () -> Unit = {},
+    onOpenBetaReading: (WorkInfo) -> Unit = {},
+    preferWriter: Boolean = false,
+    onWriterPreferenceConsumed: () -> Unit = {}
 ) {
     var drawerOpen by rememberSaveable { mutableStateOf(false) }
     var createExpanded by remember { mutableStateOf(false) }
     var preferred by rememberSaveable { mutableStateOf(ProfileKind.READER) }
+    LaunchedEffect(preferWriter) {
+        if (preferWriter) {
+            preferred = ProfileKind.WRITER
+            onWriterPreferenceConsumed()
+        }
+    }
 
     val profile = state.profile
     val reader = profile?.reader
@@ -203,6 +228,7 @@ fun MyProfileScreen(
                         showAddReader = !hasReaderProfile,
                         onCreateReader = onCreateReader,
                         onAddWork = onAddWork,
+                        onOpenBetaReading = onOpenBetaReading,
                         modifier = Modifier.weight(1f)
                     )
 
@@ -647,6 +673,11 @@ private fun ReaderProfileContent(
                 reader.maxWordCount?.let { "до ${formatNumber(it.toLong())} слов" } ?: "Не указан"
             )
             InfoRow("Формат", reader.cooperationType.ifBlank { "Не указан" })
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Авторское право", style = MaterialTheme.typography.bodyMedium)
+                CopyrightHelpButton()
+            }
+            Text(reader.copyrightTypes.joinToString(", ").ifBlank { "Не указано" })
             if (reader.cooperationType == ProfileChoices.PAID) {
                 reader.price?.let { InfoRow("Цена", formatPrice(it)) }
             }
@@ -698,6 +729,7 @@ private fun WriterProfileContent(
     showAddReader: Boolean,
     onCreateReader: () -> Unit,
     onAddWork: () -> Unit,
+    onOpenBetaReading: (WorkInfo) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = MaterialTheme.colorScheme
@@ -728,7 +760,9 @@ private fun WriterProfileContent(
             if (writer.works.isEmpty()) {
                 EmptyHint("Пока нет произведений")
             } else {
-                writer.works.forEach { WorkCard(it) }
+                writer.works.forEach { work ->
+                    WorkCard(work, onOpenBetaReading)
+                }
             }
             Button(
                 onClick = onAddWork,
@@ -917,7 +951,7 @@ private fun ReviewCard(review: ReviewInfo) {
 }
 
 @Composable
-private fun WorkCard(work: WorkInfo) {
+private fun WorkCard(work: WorkInfo, onOpenBetaReading: (WorkInfo) -> Unit) {
     val colors = MaterialTheme.colorScheme
     val extended = MaterialTheme.extendedColors
     Surface(
@@ -956,8 +990,26 @@ private fun WorkCard(work: WorkInfo) {
                     color = colors.onSurfaceVariant
                 )
             }
+            if (work.copyrightTypes.isNotEmpty()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Авторское право", style = MaterialTheme.typography.bodySmall)
+                    CopyrightHelpButton()
+                }
+                Text(
+                    text = work.copyrightTypes.joinToString(", "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant
+                )
+            }
             if (work.genres.isNotEmpty()) {
                 TagRow(work.genres, extended.blush.colorContainer, extended.blush.onColorContainer)
+            }
+            TextButton(
+                onClick = { onOpenBetaReading(work) },
+                enabled = !work.hasOpenBetaRequest,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(if (work.hasOpenBetaRequest) "Бета-чтение открыто" else "Открыть бета-чтение")
             }
         }
     }

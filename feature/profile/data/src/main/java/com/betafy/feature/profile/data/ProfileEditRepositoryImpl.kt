@@ -75,6 +75,7 @@ class ProfileEditRepositoryImpl @Inject constructor() : ProfileEditRepository {
             "$base/is_available" to p.isAvailable,
             "$base/cooperation_type" to p.cooperationType,
             "$base/price" to p.price,
+            "$base/copyright_types" to p.copyrightTypes,
             "$READER_GENRES/${p.userId}" to p.genreIds.associateWith { true }.ifEmpty { null },
             "$READER_FEEDBACK_TYPES/${p.userId}" to p.feedbackTypeIds.associateWith { true }.ifEmpty { null }
         )

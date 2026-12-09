@@ -2,6 +2,8 @@ package com.betafy.feature.match.presentation
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +20,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -42,6 +45,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.betafy.feature.match.domain.model.MatchLine
 import com.betafy.feature.match.domain.model.MatchTrait
 import kotlin.math.roundToInt
@@ -51,11 +55,15 @@ private val SharedGreen = Color(0xFF336A28)
 @Composable
 fun MatchScreen(
     userId: String,
+    onOpenProfile: () -> Unit = {},
     viewModel: MatchViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var lookingForReader by remember { mutableIntStateOf(0) }
-    LaunchedEffect(userId) { viewModel.open(userId) }
+    LifecycleResumeEffect(userId) {
+        viewModel.open(userId)
+        onPauseOrDispose {}
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -67,29 +75,30 @@ fun MatchScreen(
             onSelect = { lookingForReader = it }
         )
         Spacer(Modifier.height(12.dp))
-        if (lookingForReader == 1) {
-            Placeholder("Поиск писателя скоро появится")
-        } else {
-            WriterSeek(
-                state = state,
-                onApprove = viewModel::propose,
-                onReject = viewModel::skip,
-                onReload = viewModel::reload
-            )
-        }
+        MatchSeek(
+            state = state,
+            writerSide = lookingForReader == 0,
+            onApprove = viewModel::propose,
+            onReject = viewModel::skip,
+            onReload = viewModel::reload,
+            onOpenProfile = onOpenProfile
+        )
     }
 }
 
 @Composable
-private fun WriterSeek(
+private fun MatchSeek(
     state: MatchUiState,
+    writerSide: Boolean,
     onApprove: (MatchLine) -> Unit,
     onReject: (MatchLine) -> Unit,
-    onReload: () -> Unit
+    onReload: () -> Unit,
+    onOpenProfile: () -> Unit
 ) {
+    val lines = if (writerSide) state.writerLines else state.readerLines
     when {
-        state.loading && state.writerLines.isEmpty() -> Placeholder(loading = true)
-        state.error != null && state.writerLines.isEmpty() -> {
+        state.loading && lines.isEmpty() -> Placeholder(loading = true)
+        state.error != null && lines.isEmpty() -> {
             Column(
                 modifier = Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.Center,
@@ -99,17 +108,28 @@ private fun WriterSeek(
                 TextButton(onClick = onReload) { Text("Повторить") }
             }
         }
-        state.writerLines.isEmpty() -> {
+        writerSide && lines.isEmpty() && !state.hasOpenRequests -> {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text("Чтобы найти ридера, откройте бета-чтение у одной из своих книг.")
+                TextButton(onClick = onOpenProfile) { Text("Перейти к книгам в профиле") }
+            }
+        }
+        lines.isEmpty() -> {
             Placeholder(
-                text = if (state.hasOpenRequests) {
-                    "Подходящих ридеров пока нет"
-                } else {
-                    "Сначала откройте запрос на бета-чтение"
+                text = when {
+                    !writerSide && !state.hasReaderProfile -> "Сначала создайте профиль ридера"
+                    !writerSide -> "Подходящих заявок писателей пока нет"
+                    state.hasOpenRequests -> "Подходящих ридеров пока нет"
+                    else -> "Сначала откройте запрос на бета-чтение"
                 }
             )
         }
         else -> {
-            val line = state.writerLines.first()
+            val line = lines.first()
             Column(modifier = Modifier.fillMaxSize()) {
                 state.notice?.let { notice ->
                     Text(
@@ -119,8 +139,11 @@ private fun WriterSeek(
                         modifier = Modifier.padding(bottom = 8.dp)
                     )
                 }
+                state.error?.let { error ->
+                    Text(error, color = MaterialTheme.colorScheme.error)
+                }
                 Text(
-                    text = "Вправо пригласить, влево пропустить",
+                    text = if (writerSide) "Вправо пригласить, влево пропустить" else "Вправо откликнуться, влево пропустить",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -132,6 +155,17 @@ private fun WriterSeek(
                     onReject = { onReject(line) },
                     modifier = Modifier.weight(1f)
                 )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    TextButton(onClick = { onReject(line) }, enabled = state.pendingKey == null) {
+                        Text("Пропустить")
+                    }
+                    Button(onClick = { onApprove(line) }, enabled = state.pendingKey == null) {
+                        Text(if (writerSide) "Пригласить" else "Откликнуться")
+                    }
+                }
             }
         }
     }
@@ -195,7 +229,7 @@ private fun ReaderCardBody(line: MatchLine) {
         .joinToString(" ")
         .ifBlank { line.counterpart }
     Column(
-        modifier = Modifier.padding(20.dp),
+        modifier = Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(
@@ -204,7 +238,15 @@ private fun ReaderCardBody(line: MatchLine) {
             color = SharedGreen,
             fontWeight = FontWeight.Bold
         )
-        Text(text = name, style = MaterialTheme.typography.headlineSmall)
+        Text(text = if (line.writerSide) name else line.title, style = MaterialTheme.typography.headlineSmall)
+        if (!line.writerSide) {
+            Text(name, style = MaterialTheme.typography.titleMedium)
+            Text(line.caption, style = MaterialTheme.typography.bodyMedium)
+            if (line.requestDescription.isNotBlank()) {
+                Text("Что нужно проверить", style = MaterialTheme.typography.titleSmall)
+                Text(line.requestDescription, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
         if (line.traits.isNotEmpty()) {
             Spacer(Modifier.height(4.dp))
             FlowRow(

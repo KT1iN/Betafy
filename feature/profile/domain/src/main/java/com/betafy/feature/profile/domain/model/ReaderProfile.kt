@@ -10,5 +10,6 @@ data class ReaderProfile(
     val cooperationType: String,
     val price: Double,
     val genreIds: List<String>,
-    val feedbackTypeIds: List<String>
+    val feedbackTypeIds: List<String>,
+    val copyrightTypes: List<String> = emptyList()
 )

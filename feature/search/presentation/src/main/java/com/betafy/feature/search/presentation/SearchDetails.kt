@@ -42,6 +42,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
+import com.betafy.betafyapp.core.uikit.components.CopyrightHelpButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -75,6 +76,7 @@ import com.betafy.feature.search.domain.SearchCatalog
 import com.betafy.feature.search.domain.SearchFilters
 import com.betafy.feature.search.domain.SearchRole
 import com.betafy.feature.search.domain.filterProfiles
+import com.betafy.feature.search.domain.filterBooks
 import java.text.NumberFormat
 import java.util.Locale
 import kotlinx.coroutines.launch
@@ -89,6 +91,7 @@ internal fun filterLabels(filters: SearchFilters, catalog: SearchCatalog?): List
     }
     filters.cooperation.forEach { add(it to filters.copy(cooperation = filters.cooperation - it)) }
     filters.experience.forEach { add(it to filters.copy(experience = filters.experience - it)) }
+    filters.copyrightTypes.forEach { add(it to filters.copy(copyrightTypes = filters.copyrightTypes - it)) }
     filters.language?.let { add(it to filters.copy(language = null)) }
     if (filters.availableOnly) add("Свободны" to filters.copy(availableOnly = false))
     if (filters.minWords > 0) add("От ${number(filters.minWords)} слов" to filters.copy(minWords = 0))
@@ -354,8 +357,11 @@ internal fun SearchFiltersSheet(model: SearchViewModel, catalog: SearchCatalog?,
     val extended = MaterialTheme.extendedColors
     var draft by remember { mutableStateOf(model.filters) }
     var chooseGenres by remember { mutableStateOf(false) }
-    val count = filterProfiles(catalog?.profiles.orEmpty(), model.role, model.query, draft, model.sort).size
-    val languages = listOf("Русский", "English") + catalog?.profiles.orEmpty().map { it.language }
+    val booksMode = model.mode == SearchMode.BOOKS
+    val count = if (booksMode) filterBooks(catalog?.books.orEmpty(), model.query, draft).size
+        else filterProfiles(catalog?.profiles.orEmpty(), model.role, model.query, draft, model.sort).size
+    val languages = listOf("Русский", "English") + if (booksMode) catalog?.books.orEmpty().map { it.language }
+        else catalog?.profiles.orEmpty().map { it.language }
     val experience = listOf("Нет опыта", "До 1 года", "1–3 года", "Больше 3 лет") +
             catalog?.profiles.orEmpty().map { it.experience }
 
@@ -387,7 +393,14 @@ internal fun SearchFiltersSheet(model: SearchViewModel, catalog: SearchCatalog?,
                     .padding(vertical = BetafySpacing.xs),
                 verticalArrangement = Arrangement.spacedBy(BetafySpacing.lg)
             ) {
-                if (model.role == SearchRole.READER) {
+                if (booksMode || model.role == SearchRole.READER) {
+                    FilterGroup(
+                        title = "Авторское право",
+                        options = listOf("Ориджинал", "Фанфик").associateWith { it },
+                        selected = draft.copyrightTypes
+                    ) { draft = draft.copy(copyrightTypes = draft.copyrightTypes.toggle(it)) }
+                }
+                if (!booksMode && model.role == SearchRole.READER) {
                     FilterSection("Жанры") {
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(BetafySpacing.xs),
@@ -467,7 +480,7 @@ internal fun SearchFiltersSheet(model: SearchViewModel, catalog: SearchCatalog?,
                     selected = setOf(draft.language ?: "Любой")
                 ) { draft = draft.copy(language = it.takeUnless { value -> value == "Любой" }) }
 
-                FilterGroup(
+                if (!booksMode) FilterGroup(
                     title = "Опыт",
                     options = experience.filter(String::isNotBlank).associateWith { it },
                     selected = draft.experience
@@ -496,14 +509,21 @@ internal fun SearchFiltersSheet(model: SearchViewModel, catalog: SearchCatalog?,
 }
 
 @Composable
-private fun FilterSection(title: String, content: @Composable ColumnScope.() -> Unit) {
+private fun FilterSection(
+    title: String,
+    titleTrailing: @Composable () -> Unit = {},
+    content: @Composable ColumnScope.() -> Unit
+) {
     Column(verticalArrangement = Arrangement.spacedBy(BetafySpacing.xs)) {
-        Text(
-            text = title.uppercase(),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 4.dp)
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = title.uppercase(),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp)
+            )
+            titleTrailing()
+        }
         content()
     }
 }
@@ -513,7 +533,10 @@ private fun FilterSection(title: String, content: @Composable ColumnScope.() -> 
 private fun FilterGroup(title: String, options: Map<String, String>, selected: Set<String>, toggle: (String) -> Unit) {
     if (options.isEmpty()) return
     val colors = MaterialTheme.colorScheme
-    FilterSection(title) {
+    FilterSection(
+        title,
+        titleTrailing = { if (title == "Авторское право") CopyrightHelpButton() }
+    ) {
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(BetafySpacing.xs),
             verticalArrangement = Arrangement.spacedBy(BetafySpacing.xs)
@@ -629,6 +652,10 @@ fun PublicProfileScreen(
                             if (card.cooperation.equals("платно", true) && card.price > 0) {
                                 InfoRow("Цена", "${number(card.price)} ₽")
                             }
+                        }
+                        ProfileSection("Авторское право", titleTrailing = { CopyrightHelpButton() }) {
+                            if (card.copyrightTypes.isEmpty()) EmptyHint("Не указано")
+                            else TagRow(card.copyrightTypes, colors.secondaryContainer, colors.onSecondaryContainer)
                         }
                         ProfileSection("Жанры") {
                             if (card.genres.isEmpty()) EmptyHint("Жанры не выбраны")

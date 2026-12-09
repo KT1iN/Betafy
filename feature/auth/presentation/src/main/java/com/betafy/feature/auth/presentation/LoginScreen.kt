@@ -93,7 +93,8 @@ fun LoginScreen(
             label = "Почта или @username",
             leadingIcon = Icons.Outlined.Email,
             keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Text,
+                keyboardType = KeyboardType.Email,
+                autoCorrectEnabled = false,
                 imeAction = ImeAction.Next
             )
         )

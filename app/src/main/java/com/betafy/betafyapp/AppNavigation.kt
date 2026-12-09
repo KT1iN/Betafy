@@ -4,6 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -162,6 +164,7 @@ fun AppNavigation() {
         composable(HOME) {
             val matching: MatchViewModel = hiltViewModel()
             val chats: ChatsViewModel = hiltViewModel()
+            var preferWriterProfile by remember { mutableStateOf(false) }
             val userName by session.username.collectAsStateWithLifecycle()
             val chatState by chats.state.collectAsStateWithLifecycle()
             val lifecycleOwner = LocalLifecycleOwner.current
@@ -233,6 +236,8 @@ fun AppNavigation() {
                 chatThreadOpen = chatState.opened != null,
                 profileContent = {
                     MyProfileRoute(
+                        preferWriter = preferWriterProfile,
+                        onWriterPreferenceConsumed = { preferWriterProfile = false },
                         onLogout = {
                             session.signOut()
                             navController.navigate(LOGIN) {
@@ -248,8 +253,11 @@ fun AppNavigation() {
                         onAddWork = { navController.navigate(WorkRoutes.ADD) }
                     )
                 },
-                matchContent = {
-                    MatchScreen(userId = session.currentUserId().orEmpty())
+                matchContent = { openProfile ->
+                    MatchScreen(
+                        userId = session.currentUserId().orEmpty(),
+                        onOpenProfile = { preferWriterProfile = true; openProfile() }
+                    )
                 },
                 chatsContent = { matchId, token ->
                     ChatsScreen(

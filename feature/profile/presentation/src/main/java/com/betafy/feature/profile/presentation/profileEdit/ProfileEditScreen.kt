@@ -76,6 +76,7 @@ fun ProfileEditRoute(
         onPriceChange = viewModel::onPriceChange,
         onToggleGenre = viewModel::toggleGenre,
         onToggleFeedbackType = viewModel::toggleFeedbackType,
+        onToggleCopyrightType = viewModel::toggleCopyrightType,
         onRetry = viewModel::load,
         onSave = viewModel::save,
         onDelete = viewModel::delete
@@ -95,6 +96,7 @@ fun ProfileEditScreen(
     onPriceChange: (String) -> Unit,
     onToggleGenre: (String) -> Unit,
     onToggleFeedbackType: (String) -> Unit,
+    onToggleCopyrightType: (String) -> Unit = {},
     onRetry: () -> Unit,
     onSave: () -> Unit,
     onDelete: () -> Unit
@@ -255,6 +257,11 @@ fun ProfileEditScreen(
                             onCheckedChange = onAvailableChange
                         )
                     }
+
+                    CopyrightTypeSelector(
+                        selected = state.copyrightTypes,
+                        onToggle = onToggleCopyrightType
+                    )
 
                     SectionLabel("Формат")
 

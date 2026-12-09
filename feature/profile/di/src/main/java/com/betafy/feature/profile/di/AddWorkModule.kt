@@ -2,6 +2,7 @@ package com.betafy.feature.profile.di
 
 import com.betafy.feature.profile.data.WorksRepositoryImpl
 import com.betafy.feature.profile.domain.AddWorkUseCase
+import com.betafy.feature.profile.domain.OpenBetaReadingUseCase
 import com.betafy.feature.profile.domain.repository.WorksRepository
 import dagger.Binds
 import dagger.Module
@@ -17,6 +18,9 @@ abstract class AddWorkModule {
     abstract fun bindWorksRepository(impl: WorksRepositoryImpl): WorksRepository
 
     companion object {
+        @Provides
+        fun provideOpenBetaReadingUseCase(repository: WorksRepository) = OpenBetaReadingUseCase(repository)
+
         @Provides
         fun provideAddWorkUseCase(repository: WorksRepository): AddWorkUseCase =
             AddWorkUseCase(repository)

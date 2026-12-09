@@ -107,7 +107,11 @@ fun LetterAvatar(letter: String, color: Color, size: Dp, style: TextStyle) {
 }
 
 @Composable
-fun ProfileSection(title: String, content: @Composable ColumnScope.() -> Unit) {
+fun ProfileSection(
+    title: String,
+    titleTrailing: @Composable () -> Unit = {},
+    content: @Composable ColumnScope.() -> Unit
+) {
     val colors = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -119,11 +123,14 @@ fun ProfileSection(title: String, content: @Composable ColumnScope.() -> Unit) {
             modifier = Modifier.padding(BetafySpacing.md),
             verticalArrangement = Arrangement.spacedBy(BetafySpacing.sm)
         ) {
-            Text(
-                text = title.uppercase(),
-                style = MaterialTheme.typography.labelMedium,
-                color = colors.onSurfaceVariant
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = title.uppercase(),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.onSurfaceVariant
+                )
+                titleTrailing()
+            }
             content()
         }
     }

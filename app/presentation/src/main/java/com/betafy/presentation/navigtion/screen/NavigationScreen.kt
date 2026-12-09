@@ -34,7 +34,7 @@ fun NavigationScreen(
     chatsUnread: Int = 0,
     chatThreadOpen: Boolean = false,
     bell: (@Composable (NavigationBottomModel, (String) -> Unit) -> Unit)? = null,
-    matchContent: @Composable () -> Unit = { PlaceholderScreen("Мэтч") },
+    matchContent: @Composable (() -> Unit) -> Unit = { _ -> PlaceholderScreen("Мэтч") },
     chatsContent: @Composable (String?, Int) -> Unit = { _, _ -> PlaceholderScreen("Чаты") },
     navController: NavHostController = rememberNavController()
 ) {
@@ -109,7 +109,7 @@ fun NavigationScreen(
                         )
                     }
                 }
-                composable(NavigationBottomModel.Match.route) { matchContent() }
+                composable(NavigationBottomModel.Match.route) { matchContent(openProfileTab) }
                 composable(NavigationBottomModel.Chats.route) { chatsContent(chatMatchId, chatToken) }
                 composable(NavigationBottomModel.Profile.route) { profileContent() }
             }

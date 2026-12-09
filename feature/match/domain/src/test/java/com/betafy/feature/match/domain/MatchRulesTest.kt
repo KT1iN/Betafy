@@ -12,6 +12,46 @@ import org.junit.Test
 
 class MatchRulesTest {
     @Test
+    fun copyrightSelectionFiltersBothSidesAndAcceptsEitherSelectedType() {
+        val initial = miniCatalog()
+        val book = initial.works.first { it.id == "north" }.copy(copyrightTypes = listOf("фанфик"))
+        val reader = initial.readers.first { it.userId == "ira" }.copy(copyrightTypes = listOf("ориджинал"))
+        val request = initial.requests.first { it.id == "req_north" }
+        val catalog = initial.copy(readers = listOf(reader), works = listOf(book), requests = listOf(request))
+        assertEquals(emptyList<Any>(), MatchBoardBuilder.build(catalog, "anna", TODAY).writerLines)
+        assertEquals(emptyList<Any>(), MatchBoardBuilder.build(catalog, "ira", TODAY).readerLines)
+        val both = catalog.copy(readers = listOf(reader.copy(copyrightTypes = listOf("Ориджинал", "Фанфик"))))
+        assertEquals(1, MatchBoardBuilder.build(both, "anna", TODAY).writerLines.size)
+        assertEquals(1, MatchBoardBuilder.build(both, "ira", TODAY).readerLines.size)
+        val original = catalog.copy(works = listOf(book.copy(copyrightTypes = listOf("ориджинал"))))
+        assertEquals(1, MatchBoardBuilder.build(original, "ira", TODAY).readerLines.size)
+    }
+
+    @Test
+    fun copyrightTraitOnlyHighlightsTypesAcceptedByReader() {
+        val initial = miniCatalog()
+        val book = initial.works.first { it.id == "north" }
+            .copy(copyrightTypes = listOf("ориджинал", "фанфик"))
+        val reader = initial.readers.first { it.userId == "ira" }
+            .copy(copyrightTypes = listOf("Ориджинал"))
+        val request = initial.requests.first { it.id == "req_north" }
+        val catalog = initial.copy(readers = listOf(reader), works = listOf(book), requests = listOf(request))
+        val line = MatchBoardBuilder.build(catalog, "anna", TODAY).writerLines.single()
+        assertEquals(listOf("Авторское право: ориджинал"),
+            line.traits.filter { it.label.startsWith("Авторское право:") }.map { it.label })
+    }
+
+    @Test
+    fun explicitCopyrightPreferenceDoesNotMatchUnspecifiedBook() {
+        val initial = miniCatalog()
+        val work = initial.works.first { it.id == "north" }
+        val request = initial.requests.first { it.id == "req_north" }
+        val reader = initial.readers.first { it.userId == "ira" }
+        assertEquals(100, MatchRules.percent(work, request, reader, emptyList(), TODAY))
+        assertNull(MatchRules.percent(work, request, reader.copy(copyrightTypes = listOf("ориджинал")), emptyList(), TODAY))
+    }
+
+    @Test
     fun miniDatabasePairs() {
         val catalog = miniCatalog()
         assertEquals(listOf("Ира" to 100, "Борис" to 52), pairs(catalog, "anna"))

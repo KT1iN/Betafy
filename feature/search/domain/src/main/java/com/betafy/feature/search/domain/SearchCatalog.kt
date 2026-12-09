@@ -16,7 +16,8 @@ data class PublicProfile(
     val maxWords: Int = 0,
     val available: Boolean = false,
     val cooperation: String = "",
-    val price: Double = 0.0
+    val price: Double = 0.0,
+    val copyrightTypes: List<String> = emptyList()
 )
 
 data class SearchBook(
@@ -28,7 +29,8 @@ data class SearchBook(
     val username: String,
     val wordCount: Int,
     val language: String,
-    val genres: List<String>
+    val genres: List<String>,
+    val copyrightTypes: List<String> = emptyList()
 )
 
 data class SearchCatalog(
