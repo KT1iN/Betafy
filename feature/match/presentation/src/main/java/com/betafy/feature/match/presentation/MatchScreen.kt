@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -31,6 +32,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -229,6 +231,7 @@ private fun SwipeCard(
 @Composable
 private fun ReaderCardBody(line: MatchLine) {
     val name = line.counterpart.ifBlank { "Пользователь" }
+    var detailsExpanded by remember(line.key) { mutableStateOf(false) }
     Column(
         modifier = Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -239,9 +242,17 @@ private fun ReaderCardBody(line: MatchLine) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                MatchAvatar(name, Color(0xFF00543A))
-                Box(contentAlignment = Alignment.Center, modifier = Modifier.size(80.dp)) {
+            Box(modifier = Modifier.width(168.dp).height(80.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.align(Alignment.CenterStart)) {
+                    MatchAvatar(name, Color(0xFF00543A))
+                }
+                Box(Modifier.align(Alignment.CenterEnd)) {
+                    MatchAvatar(line.selfName, Color(0xFFB79AE8))
+                }
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.size(80.dp).clip(CircleShape).background(Color(0xFFE9DDFB))
+                ) {
                     CircularProgressIndicator(
                         progress = { line.score.coerceIn(0, 100) / 100f },
                         modifier = Modifier.fillMaxSize(),
@@ -251,7 +262,6 @@ private fun ReaderCardBody(line: MatchLine) {
                     )
                     Text("${line.score}%", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 }
-                MatchAvatar(line.selfName, Color(0xFFB79AE8))
             }
             Text("$name и ${line.selfName}", style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
@@ -269,19 +279,34 @@ private fun ReaderCardBody(line: MatchLine) {
                 LinearProgressIndicator(
                     progress = { (factor.percent ?: 0) / 100f },
                     modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
-                    color = SharedGreen,
+                    color = when (factor.label) {
+                        "Жанры" -> Color(0xFF336A28)
+                        "Объём" -> Color(0xFF7753A6)
+                        "Обратная связь" -> Color(0xFFB05B1D)
+                        "Условия" -> Color(0xFF167D8B)
+                        else -> SharedGreen
+                    },
                     trackColor = MaterialTheme.colorScheme.surfaceVariant
                 )
             }
         }
-        if (!line.writerSide && line.requestDescription.isNotBlank()) {
-            Text("Что нужно проверить", style = MaterialTheme.typography.titleSmall)
-            Text(line.requestDescription, style = MaterialTheme.typography.bodyMedium)
-        }
-        if (line.traits.any { it.shared }) {
-            Text("Общие черты", style = MaterialTheme.typography.titleSmall)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                line.traits.filter { it.shared }.forEach { TraitChip(it) }
+        val hasDescription = !line.writerSide && line.requestDescription.isNotBlank()
+        val sharedTraits = line.traits.filter { it.shared }
+        if (hasDescription || sharedTraits.isNotEmpty()) {
+            TextButton(onClick = { detailsExpanded = !detailsExpanded }) {
+                Text(if (detailsExpanded) "Скрыть подробности ▲" else "Показать подробности ▼")
+            }
+            if (detailsExpanded) {
+                if (hasDescription) {
+                    Text("Что нужно проверить", style = MaterialTheme.typography.titleSmall)
+                    Text(line.requestDescription, style = MaterialTheme.typography.bodyMedium)
+                }
+                if (sharedTraits.isNotEmpty()) {
+                    Text("Общие черты", style = MaterialTheme.typography.titleSmall)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        sharedTraits.forEach { TraitChip(it) }
+                    }
+                }
             }
         }
     }
