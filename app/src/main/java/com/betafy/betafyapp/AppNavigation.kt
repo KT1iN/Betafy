@@ -49,6 +49,7 @@ private const val LOGIN = "login"
 private const val REGISTER = "register"
 private const val HOME = "home"
 private const val SECURITY = "security"
+private const val FAQ = "faq"
 private const val PASSWORD_RESET = "password_reset"
 
 private const val REGISTERED_KEY = "registered"
@@ -130,6 +131,7 @@ fun AppNavigation() {
         // REGISTER
         // ====================================================
 
+        composable(FAQ) { FaqScreen(onBack = { navController.popBackStack() }) }
         composable(SECURITY) {
             SecuritySettingsScreen(
                 onBack = { navController.popBackStack() },
@@ -232,7 +234,9 @@ fun AppNavigation() {
                     )
                 },
                 userName = userName,
+                tourUserId = uid,
                 chatsUnread = chatState.unread,
+                chatsHaveItems = chatState.orderedChats.isNotEmpty(),
                 chatThreadOpen = chatState.opened != null,
                 profileContent = {
                     MyProfileRoute(
@@ -246,6 +250,7 @@ fun AppNavigation() {
                             }
                         },
                         onOpenSecurity = { navController.navigate(SECURITY) },
+                        onOpenFaq = { navController.navigate(FAQ) },
                         onCreateReader = { navController.navigate(ProfileRoutes.create(ProfileKind.READER)) },
                         onCreateWriter = { navController.navigate(ProfileRoutes.create(ProfileKind.WRITER)) },
                         onOpenReaderSettings = { navController.navigate(ProfileRoutes.edit(ProfileKind.READER)) },
