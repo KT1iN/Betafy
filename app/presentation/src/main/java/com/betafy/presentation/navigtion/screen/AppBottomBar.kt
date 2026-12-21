@@ -54,6 +54,7 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.betafy.presentation.navigation.model.NavigationBottomModel
+import com.betafy.betafyapp.core.uikit.components.tourAnchor
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.pow
@@ -210,6 +211,7 @@ fun BetafyBottomBar(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
+                        .tourAnchor("nav.${item.route}")
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null

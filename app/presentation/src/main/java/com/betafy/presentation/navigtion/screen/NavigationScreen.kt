@@ -10,13 +10,21 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import com.betafy.betafyapp.core.uikit.components.LocalTourAnchorRegistry
+import com.betafy.betafyapp.core.uikit.components.TourAnchorRegistry
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavHostController
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -31,7 +39,9 @@ fun NavigationScreen(
     searchContent: @Composable ((Boolean, String) -> Unit, () -> Unit) -> Unit,
     publicProfileContent: @Composable (Boolean, String, () -> Unit, () -> Unit) -> Unit,
     userName: String = "",
+    tourUserId: String = "",
     chatsUnread: Int = 0,
+    chatsHaveItems: Boolean = false,
     chatThreadOpen: Boolean = false,
     bell: (@Composable (NavigationBottomModel, (String) -> Unit) -> Unit)? = null,
     matchContent: @Composable (() -> Unit) -> Unit = { _ -> PlaceholderScreen("Мэтч") },
@@ -56,7 +66,58 @@ fun NavigationScreen(
     var chatMatchId by remember { mutableStateOf<String?>(null) }
     var chatToken by remember { mutableStateOf(0) }
 
+    val context = LocalContext.current
+    val tourPrefs = remember { context.getSharedPreferences("betafy_tour", android.content.Context.MODE_PRIVATE) }
+    val tourKey = "spotlight:v1:${tourUserId}:${currentItem.route}"
+    var seen by remember(tourKey) {
+        mutableStateOf(tourPrefs.getBoolean(tourKey, false) || tourPrefs.getBoolean("skip:$tourUserId", false))
+    }
+    var stepIndex by remember(tourKey) { mutableIntStateOf(0) }
+    val steps = when (currentItem) {
+        NavigationBottomModel.Search -> listOf(
+            TourStep("search.field", "Найдите историю или человека", "Нажмите на строку и введите название книги или @username."),
+            TourStep("search.filters", "Выберите, что искать", "Переключайте категории, чтобы увидеть только книги, ридеров или авторов."),
+            TourStep("nav.${NavigationBottomModel.Profile.route}", "Создайте свой профиль", "Откройте профиль и выберите, с чего начать: вы писатель или бета-ридер.")
+        )
+        NavigationBottomModel.Match -> listOf(
+            TourStep("match.mode", "Выберите направление", "Переключайтесь между поиском ридера для книги и поиском писателя."),
+            TourStep("header.bell", "Следите за ответами", "В колокольчике появятся уведомления о запросах и новых событиях.")
+        )
+        NavigationBottomModel.Chats -> listOf(
+            TourStep("chats.list", "Ваши переписки", if (chatsHaveItems)
+                "Откройте чат, чтобы продолжить общение. Удержание строки открывает дополнительные действия."
+                else "Здесь появятся чаты после принятия запроса на переписку."),
+            TourStep("header.bell", "Новые события", "Здесь можно увидеть уведомления о запросах и сообщениях.")
+        )
+        NavigationBottomModel.Profile -> listOf(
+            TourStep("header.bell", "Уведомления", "Нажмите на колокольчик, чтобы посмотреть новые события."),
+            TourStep("profile.menu", "Настройте профиль", "Откройте меню, чтобы создать профиль писателя или ридера, изменить настройки и открыть FAQ.")
+        )
+        else -> emptyList()
+    }
     val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val tourActive = tourUserId.isNotBlank() && showTabs && !seen && !keyboardOpen
+    val currentStep = steps.getOrNull(stepIndex)
+    val anchors = remember { mutableStateMapOf<String, Rect>() }
+    val activeState = rememberUpdatedState(tourActive)
+    val stepState = rememberUpdatedState(currentStep)
+    val advanceState = rememberUpdatedState {
+        if (stepIndex < steps.lastIndex) stepIndex++ else {
+            tourPrefs.edit().putBoolean(tourKey, true).apply()
+            seen = true
+        }
+    }
+    val registry = remember(tourKey) {
+        object : TourAnchorRegistry {
+            override fun update(id: String, bounds: Rect) { if (anchors[id] != bounds) anchors[id] = bounds }
+            override fun remove(id: String) { anchors.remove(id) }
+            override fun activate(id: String) {
+                if (activeState.value && stepState.value?.anchor == id) advanceState.value()
+            }
+        }
+    }
+    Box(Modifier.fillMaxSize()) {
+        CompositionLocalProvider(LocalTourAnchorRegistry provides registry) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
@@ -68,25 +129,25 @@ fun NavigationScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            if (showTabs) ScreenHeader(
-                item = currentItem,
-                userName = userName,
-                bell = bell?.let { slot ->
-                    {
-                        slot(currentItem) { matchId ->
-                            chatMatchId = matchId
-                            chatToken += 1
-                            navController.navigate(NavigationBottomModel.Chats.route) {
-                                popUpTo(navController.graph.findStartDestination().id) {
-                                    saveState = true
+            if (showTabs) {
+                ScreenHeader(
+                    item = currentItem,
+                    userName = userName,
+                    bell = bell?.let { slot ->
+                        {
+                            slot(currentItem) { matchId ->
+                                chatMatchId = matchId
+                                chatToken += 1
+                                navController.navigate(NavigationBottomModel.Chats.route) {
+                                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
                                 }
-                                launchSingleTop = true
-                                restoreState = true
                             }
                         }
                     }
-                }
-            )
+                )
+            }
 
             NavHost(
                 navController = navController,
@@ -112,6 +173,23 @@ fun NavigationScreen(
                 composable(NavigationBottomModel.Match.route) { matchContent(openProfileTab) }
                 composable(NavigationBottomModel.Chats.route) { chatsContent(chatMatchId, chatToken) }
                 composable(NavigationBottomModel.Profile.route) { profileContent() }
+            }
+        }
+    }
+        }
+        if (tourActive && currentStep != null) {
+            anchors[currentStep.anchor]?.let { bounds ->
+                SpotlightTour(
+                    bounds = bounds,
+                    step = currentStep,
+                    index = stepIndex,
+                    count = steps.size,
+                    onNext = { advanceState.value() },
+                    onSkip = {
+                        tourPrefs.edit().putBoolean("skip:$tourUserId", true).apply()
+                        seen = true
+                    }
+                )
             }
         }
     }

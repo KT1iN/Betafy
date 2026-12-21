@@ -55,6 +55,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.betafy.betafyapp.core.uikit.components.TagRow
+import com.betafy.betafyapp.core.uikit.components.tourAnchor
 import com.betafy.betafyapp.core.uikit.theme.BetafyHeaderText
 import com.betafy.betafyapp.core.uikit.theme.BetafySizes
 import com.betafy.betafyapp.core.uikit.theme.BetafySpacing
@@ -112,7 +113,7 @@ fun SearchScreen(
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = BetafySpacing.screenHorizontal),
-        verticalArrangement = Arrangement.spacedBy(BetafySpacing.sm)
+        verticalArrangement = Arrangement.spacedBy(BetafySpacing.xs)
     ) {
        // Поле поиска + кнопка фильтров
         Row(
@@ -141,13 +142,13 @@ fun SearchScreen(
                     focusedBorderColor = colors.primary,
                     unfocusedBorderColor = colors.outlineVariant
                 ),
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f).tourAnchor("search.field")
             )
             if (canFilter) FilterButton(count = active.size, onClick = { showFilters = true })
         }
 
         // Режимы
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(BetafySpacing.xs)) {
+        LazyRow(modifier = Modifier.tourAnchor("search.filters"), horizontalArrangement = Arrangement.spacedBy(BetafySpacing.xs)) {
             items(SearchMode.entries) { option ->
                 PillChip(
                     label = option.label,
@@ -211,7 +212,7 @@ fun SearchScreen(
                 state = list,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(top = BetafySpacing.xxs, bottom = BetafySpacing.md),
-                verticalArrangement = Arrangement.spacedBy(BetafySpacing.sm)
+                verticalArrangement = Arrangement.spacedBy(BetafySpacing.xs)
             ) {
                 if (catalog == null && model.loading) {
                     items(4) {

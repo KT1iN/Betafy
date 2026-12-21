@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.betafy.betafyapp.core.uikit.components.tourAnchor
 import com.betafy.feature.match.domain.model.MatchLine
 import com.betafy.feature.match.domain.model.MatchTrait
 import kotlin.math.roundToInt
@@ -76,10 +77,12 @@ fun MatchScreen(
             .padding(horizontal = 20.dp)
             .padding(top = 8.dp)
     ) {
-        SeekSwitch(
-            selected = lookingForReader,
-            onSelect = { lookingForReader = it }
-        )
+        Box(Modifier.tourAnchor("match.mode")) {
+            SeekSwitch(
+                selected = lookingForReader,
+                onSelect = { lookingForReader = it }
+            )
+        }
         Spacer(Modifier.height(12.dp))
         MatchSeek(
             state = state,

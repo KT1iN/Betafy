@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -62,6 +63,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.betafy.betafyapp.core.uikit.theme.extendedColors
+import com.betafy.betafyapp.core.uikit.components.tourAnchor
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -130,7 +132,7 @@ private fun ChatList(
             chats.isEmpty() -> Text(
                 text = error ?: "Чатов пока нет",
                 color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.align(Alignment.Center).padding(24.dp)
+                modifier = Modifier.align(Alignment.Center).tourAnchor("chats.list").padding(24.dp)
             )
             else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
                 if (!error.isNullOrBlank()) {
@@ -142,15 +144,17 @@ private fun ChatList(
                         )
                     }
                 }
-                items(chats, key = { it.id }) { chat ->
-                    ChatRow(
-                        chat = chat,
-                        pinned = chat.matchId in preferences.pinned,
-                        markedUnread = chat.matchId in preferences.markedUnread,
-                        onClick = { onOpen(chat) },
-                        onTogglePin = { onTogglePin(chat.matchId) },
-                        onToggleUnread = { onToggleUnread(chat) }
-                    )
+                itemsIndexed(chats, key = { _, chat -> chat.id }) { index, chat ->
+                    Box(if (index == 0) Modifier.tourAnchor("chats.list") else Modifier) {
+                        ChatRow(
+                            chat = chat,
+                            pinned = chat.matchId in preferences.pinned,
+                            markedUnread = chat.matchId in preferences.markedUnread,
+                            onClick = { onOpen(chat) },
+                            onTogglePin = { onTogglePin(chat.matchId) },
+                            onToggleUnread = { onToggleUnread(chat) }
+                        )
+                    }
                     HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
                 }
             }
@@ -173,7 +177,7 @@ private fun ChatRow(
         modifier = Modifier
             .fillMaxWidth()
             .combinedClickable(onClick = onClick, onLongClick = { menuOpen = true })
-            .padding(horizontal = 20.dp, vertical = 10.dp),
+            .padding(horizontal = 20.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box {

@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -65,6 +66,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
@@ -80,6 +82,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.betafy.betafyapp.core.uikit.components.CopyrightHelpButton
+import com.betafy.betafyapp.core.uikit.components.tourAnchor
 import com.betafy.betafyapp.core.uikit.components.InfoRow
 import com.betafy.betafyapp.core.uikit.components.LetterAvatar
 import com.betafy.betafyapp.core.uikit.components.ProfileHero
@@ -185,6 +188,30 @@ fun MyProfileScreen(
     val writer = profile?.writer
     val hasReaderProfile = reader != null
     val hasWriterProfile = writer != null
+    val context = LocalContext.current
+    val guidePrefs = remember { context.getSharedPreferences("betafy_tour", android.content.Context.MODE_PRIVATE) }
+    val guideKey = "profile-choice:${profile?.user?.uid.orEmpty()}"
+    var guideDismissed by remember(guideKey) { mutableStateOf(guidePrefs.getBoolean(guideKey, false) || guidePrefs.getBoolean("skip:${profile?.user?.uid.orEmpty()}", false)) }
+    if (profile != null && !state.isLoading && !hasReaderProfile && !hasWriterProfile && !guideDismissed) {
+        fun finishGuide() {
+            guidePrefs.edit().putBoolean(guideKey, true).apply()
+            guideDismissed = true
+        }
+        AlertDialog(
+            onDismissRequest = { finishGuide() },
+            title = { Text("С чего начнём?") },
+            text = { Text("Выберите профиль. Вы сможете добавить второй позже.") },
+            confirmButton = {
+                TextButton(onClick = { finishGuide(); onCreateReader() }) { Text("Я бета-ридер") }
+            },
+            dismissButton = {
+                Column {
+                    TextButton(onClick = { finishGuide(); onCreateWriter() }) { Text("Я писатель") }
+                    TextButton(onClick = { finishGuide() }) { Text("Позже") }
+                }
+            }
+        )
+    }
 
     val activeKind: ProfileKind? = when {
         hasReaderProfile && hasWriterProfile -> preferred
@@ -315,6 +342,7 @@ private fun MenuOnlyBar(onMenuClick: () -> Unit) {
             onClick = onMenuClick,
             modifier = Modifier
                 .size(BetafySizes.minTouchTarget)
+                .tourAnchor("profile.menu")
                 .background(colors.surfaceContainer, CircleShape)
         ) {
             Icon(
@@ -416,6 +444,7 @@ private fun ProfileTopBar(kind: ProfileKind?, onMenuClick: () -> Unit) {
             onClick = onMenuClick,
             modifier = Modifier
                 .size(BetafySizes.minTouchTarget)
+                .tourAnchor("profile.menu")
                 .background(colors.surfaceContainer, CircleShape)
         ) {
             Icon(
@@ -863,7 +892,7 @@ private fun ProfileScroll(modifier: Modifier, content: @Composable ColumnScope.(
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = BetafySpacing.screenHorizontal, vertical = BetafySpacing.xs),
-        verticalArrangement = Arrangement.spacedBy(BetafySpacing.md),
+        verticalArrangement = Arrangement.spacedBy(BetafySpacing.sm),
         content = content
     )
 }

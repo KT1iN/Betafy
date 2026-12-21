@@ -32,4 +32,5 @@ dependencies {
     implementation(libs.hilt.navigation.compose)
     ksp(libs.hilt.compiler)
     implementation(project(":feature:match:domain"))
+    implementation(project(":core:ui-kit"))
 }
