@@ -6,6 +6,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -99,6 +104,8 @@ fun NavigationScreen(
         else -> emptyList()
     }
     val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val layoutDirection = LocalLayoutDirection.current
+    val bottomBarOverlap = if (showTabs && !keyboardOpen) BottomBarOverlapHeight else 0.dp
     val tourActive = tourUserId.isNotBlank() && tourSettings.enabled && showTabs && !seen && !keyboardOpen
     val currentStep = steps.getOrNull(stepIndex)
     val anchors = remember { mutableStateMapOf<String, Rect>() }
@@ -130,7 +137,12 @@ fun NavigationScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .padding(PaddingValues(
+                    start = innerPadding.calculateStartPadding(layoutDirection),
+                    top = innerPadding.calculateTopPadding(),
+                    end = innerPadding.calculateEndPadding(layoutDirection),
+                    bottom = (innerPadding.calculateBottomPadding() - bottomBarOverlap).coerceAtLeast(0.dp)
+                ))
         ) {
             if (showTabs) {
                 ScreenHeader(
