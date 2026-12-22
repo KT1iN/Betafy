@@ -1,5 +1,7 @@
 package com.betafy.feature.search.presentation
 
+import com.betafy.common.ReadingTime
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -43,6 +45,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import com.betafy.betafyapp.core.uikit.components.CopyrightHelpButton
+import com.betafy.betafyapp.core.uikit.components.CopyrightChip
+import com.betafy.betafyapp.core.uikit.components.CopyrightTags
+import com.betafy.betafyapp.core.uikit.components.AppBackButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -94,7 +99,7 @@ internal fun filterLabels(filters: SearchFilters, catalog: SearchCatalog?): List
     filters.copyrightTypes.forEach { add(it to filters.copy(copyrightTypes = filters.copyrightTypes - it)) }
     filters.language?.let { add(it to filters.copy(language = null)) }
     if (filters.availableOnly) add("Свободны" to filters.copy(availableOnly = false))
-    if (filters.minWords > 0) add("От ${number(filters.minWords)} слов" to filters.copy(minWords = 0))
+    if (filters.minWords > 0) add("От ${ReadingTime.hoursLabel(filters.minWords)}" to filters.copy(minWords = 0))
 }
 
 // ───────────────────────── Общие мелкие компоненты ─────────────────────────
@@ -303,11 +308,7 @@ internal fun SearchCard(card: PublicProfile, own: Boolean, onClick: () -> Unit) 
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = when {
-                            card.maxWords == 0 -> "Объём не указан"
-                            card.maxWords < 1000 -> "до ${card.maxWords} слов"
-                            else -> "до ${card.maxWords / 1000} тыс. слов"
-                        },
+                        text = ReadingTime.limitLabel(card.maxWords),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant
                     )
@@ -394,11 +395,16 @@ internal fun SearchFiltersSheet(model: SearchViewModel, catalog: SearchCatalog?,
                 verticalArrangement = Arrangement.spacedBy(BetafySpacing.lg)
             ) {
                 if (booksMode || model.role == SearchRole.READER) {
-                    FilterGroup(
-                        title = "Авторское право",
-                        options = listOf("Ориджинал", "Фанфик").associateWith { it },
-                        selected = draft.copyrightTypes
-                    ) { draft = draft.copy(copyrightTypes = draft.copyrightTypes.toggle(it)) }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(BetafySpacing.xs),
+                        itemVerticalAlignment = Alignment.CenterVertically
+                    ) {
+                        listOf("Ориджинал", "Фанфик").forEach { type ->
+                            CopyrightChip(type, selected = type in draft.copyrightTypes) {
+                                draft = draft.copy(copyrightTypes = draft.copyrightTypes.toggle(type))
+                            }
+                        }
+                    }
                 }
                 if (!booksMode && model.role == SearchRole.READER) {
                     FilterSection("Жанры") {
@@ -430,7 +436,7 @@ internal fun SearchFiltersSheet(model: SearchViewModel, catalog: SearchCatalog?,
 
                     FilterSection("Объём") {
                         Text(
-                            text = if (draft.minWords == 0) "Объём не ограничен" else "Читает от ${number(draft.minWords)} слов",
+                            text = if (draft.minWords == 0) "Объём не ограничен" else "Читает от ${ReadingTime.hoursLabel(draft.minWords)}",
                             style = MaterialTheme.typography.bodyLarge,
                             color = colors.onSurface
                         )
@@ -645,18 +651,15 @@ fun PublicProfileScreen(
                     if (isReader) {
                         ProfileSection("Условия") {
                             InfoRow(
-                                "Максимальный объём",
-                                if (card.maxWords > 0) "до ${number(card.maxWords)} слов" else "Не указан"
+                                "Время чтения",
+                                ReadingTime.limitLabel(card.maxWords)
                             )
                             InfoRow("Формат", card.cooperation.ifBlank { "Не указан" })
                             if (card.cooperation.equals("платно", true) && card.price > 0) {
                                 InfoRow("Цена", "${number(card.price)} ₽")
                             }
                         }
-                        ProfileSection("Авторское право", titleTrailing = { CopyrightHelpButton() }) {
-                            if (card.copyrightTypes.isEmpty()) EmptyHint("Не указано")
-                            else TagRow(card.copyrightTypes, colors.secondaryContainer, colors.onSecondaryContainer)
-                        }
+                        CopyrightTags(card.copyrightTypes)
                         ProfileSection("Жанры") {
                             if (card.genres.isEmpty()) EmptyHint("Жанры не выбраны")
                             else TagRow(
@@ -715,14 +718,7 @@ private fun PublicProfileTopBar(isReader: Boolean, onBack: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        IconButton(
-            onClick = onBack,
-            modifier = Modifier
-                .size(BetafySizes.minTouchTarget)
-                .background(colors.surfaceContainer, CircleShape)
-        ) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад", tint = colors.onSurface)
-        }
+        AppBackButton(onBack)
         Surface(shape = CircleShape, color = container, contentColor = content) {
             Row(
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
@@ -753,8 +749,8 @@ private fun EmptyHint(text: String) {
 internal fun number(value: Number): String =
     NumberFormat.getNumberInstance(Locale.forLanguageTag("ru-RU")).format(value)
 
-internal fun wordsLabel(count: Number?): String =
-    if (count == null || count.toLong() <= 0) "" else "${number(count)} слов"
+internal fun readingTimeLabel(count: Number?): String =
+    ReadingTime.label(count)
 
 private fun cooperation(card: PublicProfile): String =
     if (card.cooperation.equals("платно", true) && card.price > 0) "${card.cooperation} · ${number(card.price)} ₽"

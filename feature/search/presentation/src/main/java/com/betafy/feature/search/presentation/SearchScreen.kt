@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.betafy.betafyapp.core.uikit.components.CopyrightTags
 import com.betafy.betafyapp.core.uikit.components.TagRow
 import com.betafy.betafyapp.core.uikit.components.tourAnchor
 import com.betafy.betafyapp.core.uikit.theme.BetafyHeaderText
@@ -582,7 +583,7 @@ private fun BookCard(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-                val meta = listOf(author, language, wordsLabel(wordCount))
+                val meta = listOf(author, language, readingTimeLabel(wordCount))
                     .filter(String::isNotBlank).joinToString(" · ")
                 if (meta.isNotBlank()) {
                     Text(
@@ -591,13 +592,7 @@ private fun BookCard(
                         color = colors.onSurfaceVariant
                     )
                 }
-                if (copyrightTypes.isNotEmpty()) {
-                    Text(
-                        text = "Авторское право: ${copyrightTypes.joinToString()}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.onSurfaceVariant
-                    )
-                }
+                CopyrightTags(copyrightTypes)
                 if (genres.isNotEmpty()) {
                     TagRow(
                         genres.toList(),
@@ -636,5 +631,5 @@ private fun ShowMoreButton(label: String, onClick: () -> Unit) {
 private fun sortLabel(sort: SearchSort): String = when (sort) {
     SearchSort.AVAILABLE_FIRST -> "Сначала свободные"
     SearchSort.NAME -> "По имени А–Я"
-    SearchSort.WORDS_DESC -> "По объёму: больше"
+    SearchSort.WORDS_DESC -> "По времени: дольше"
 }

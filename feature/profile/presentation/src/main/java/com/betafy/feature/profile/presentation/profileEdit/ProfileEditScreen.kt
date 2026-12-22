@@ -1,5 +1,7 @@
 package com.betafy.feature.profile.presentation.profileEdit
 
+import com.betafy.common.ReadingTime
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -35,7 +37,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
+import com.betafy.betafyapp.core.uikit.components.rememberTourSettings
+import com.betafy.betafyapp.core.uikit.components.setToursEnabled
 import androidx.compose.material3.Text
+import com.betafy.betafyapp.core.uikit.components.AppBackButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateMapOf
@@ -121,7 +126,8 @@ fun ProfileEditScreen(
     val colors = MaterialTheme.colorScheme
     val context = LocalContext.current
     val guidePrefs = remember { context.getSharedPreferences("betafy_tour", android.content.Context.MODE_PRIVATE) }
-    var guideStep by rememberSaveable(state.kind, state.isEditing, state.userId) {
+    val tourSettings = rememberTourSettings(state.userId)
+    var guideStep by rememberSaveable(state.kind, state.isEditing, state.userId, tourSettings.generation) {
         mutableIntStateOf(if (state.isEditing || guidePrefs.getBoolean("skip:${state.userId}", false)) -1 else 0)
     }
     val steps = remember(state.kind) {
@@ -143,7 +149,7 @@ fun ProfileEditScreen(
     val requesters = remember(state.kind) { steps.associate { it.anchor to BringIntoViewRequester() } }
     val currentStep = steps.getOrNull(guideStep)
     val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    val enabled = state.loaded && !state.isEditing && !keyboardOpen && currentStep != null
+    val enabled = tourSettings.enabled && state.loaded && !state.isEditing && !keyboardOpen && currentStep != null
     val currentStepState = rememberUpdatedState(currentStep)
     val enabledState = rememberUpdatedState(enabled)
     val registry = remember(state.kind, state.isEditing, state.userId) {
@@ -192,16 +198,7 @@ fun ProfileEditScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(BetafySpacing.xs)
         ) {
-            IconButton(
-                onClick = onBack,
-                modifier = Modifier.size(BetafySizes.minTouchTarget)
-            ) {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Назад",
-                    tint = colors.onSurface
-                )
-            }
+            AppBackButton(onBack)
 
             Text(
                 text = title,
@@ -296,6 +293,7 @@ fun ProfileEditScreen(
                         label = {
                             Text("Максимальный объём (слов)")
                         },
+                        supportingText = { Text(ReadingTime.inputHint(state.maxWordCount), style = MaterialTheme.typography.bodySmall) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Number
@@ -423,7 +421,7 @@ fun ProfileEditScreen(
                     bounds = bounds, step = currentStep, index = guideStep, count = steps.size,
                     onNext = { if (guideStep < steps.lastIndex) guideStep++ else guideStep = -1 },
                     onSkip = {
-                        if (state.userId.isNotBlank()) guidePrefs.edit().putBoolean("skip:${state.userId}", true).apply()
+                        setToursEnabled(context, state.userId, false)
                         guideStep = -1
                     }
                 )

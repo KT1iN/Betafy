@@ -1,5 +1,7 @@
 package com.betafy.feature.profile.presentation.addWork
 
+import com.betafy.common.ReadingTime
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -31,6 +33,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import com.betafy.betafyapp.core.uikit.components.AppBackButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -106,13 +109,7 @@ fun AddWorkScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(BetafySpacing.xs)
         ) {
-            IconButton(onClick = onBack, modifier = Modifier.size(BetafySizes.minTouchTarget)) {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Назад",
-                    tint = colors.onSurface
-                )
-            }
+            AppBackButton(onBack)
             Text(
                 text = "Новая книга",
                 style = MaterialTheme.typography.titleLarge,
@@ -154,6 +151,7 @@ fun AddWorkScreen(
                 value = state.wordCount,
                 onValueChange = onWordCountChange,
                 label = { Text("Объём (слов)") },
+                supportingText = { Text(ReadingTime.inputHint(state.wordCount), style = MaterialTheme.typography.bodySmall) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.fillMaxWidth()
