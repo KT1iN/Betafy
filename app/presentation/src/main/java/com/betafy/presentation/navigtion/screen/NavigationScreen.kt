@@ -6,6 +6,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -23,6 +28,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import com.betafy.betafyapp.core.uikit.components.LocalTourAnchorRegistry
 import com.betafy.betafyapp.core.uikit.components.TourAnchorRegistry
+import com.betafy.betafyapp.core.uikit.components.rememberTourSettings
+import com.betafy.betafyapp.core.uikit.components.setToursEnabled
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavHostController
@@ -68,11 +75,12 @@ fun NavigationScreen(
 
     val context = LocalContext.current
     val tourPrefs = remember { context.getSharedPreferences("betafy_tour", android.content.Context.MODE_PRIVATE) }
+    val tourSettings = rememberTourSettings(tourUserId)
     val tourKey = "spotlight:v1:${tourUserId}:${currentItem.route}"
-    var seen by remember(tourKey) {
+    var seen by remember(tourKey, tourSettings) {
         mutableStateOf(tourPrefs.getBoolean(tourKey, false) || tourPrefs.getBoolean("skip:$tourUserId", false))
     }
-    var stepIndex by remember(tourKey) { mutableIntStateOf(0) }
+    var stepIndex by remember(tourKey, tourSettings.generation) { mutableIntStateOf(0) }
     val steps = when (currentItem) {
         NavigationBottomModel.Search -> listOf(
             TourStep("search.field", "Найдите историю или человека", "Нажмите на строку и введите название книги или @username."),
@@ -96,7 +104,9 @@ fun NavigationScreen(
         else -> emptyList()
     }
     val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    val tourActive = tourUserId.isNotBlank() && showTabs && !seen && !keyboardOpen
+    val layoutDirection = LocalLayoutDirection.current
+    val bottomBarOverlap = if (showTabs && !keyboardOpen) BottomBarOverlapHeight else 0.dp
+    val tourActive = tourUserId.isNotBlank() && tourSettings.enabled && showTabs && !seen && !keyboardOpen
     val currentStep = steps.getOrNull(stepIndex)
     val anchors = remember { mutableStateMapOf<String, Rect>() }
     val activeState = rememberUpdatedState(tourActive)
@@ -127,7 +137,12 @@ fun NavigationScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .padding(PaddingValues(
+                    start = innerPadding.calculateStartPadding(layoutDirection),
+                    top = innerPadding.calculateTopPadding(),
+                    end = innerPadding.calculateEndPadding(layoutDirection),
+                    bottom = (innerPadding.calculateBottomPadding() - bottomBarOverlap).coerceAtLeast(0.dp)
+                ))
         ) {
             if (showTabs) {
                 ScreenHeader(
@@ -186,7 +201,7 @@ fun NavigationScreen(
                     count = steps.size,
                     onNext = { advanceState.value() },
                     onSkip = {
-                        tourPrefs.edit().putBoolean("skip:$tourUserId", true).apply()
+                        setToursEnabled(context, tourUserId, false)
                         seen = true
                     }
                 )

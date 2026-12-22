@@ -33,4 +33,6 @@ dependencies {
     ksp(libs.hilt.compiler)
     implementation(project(":feature:match:domain"))
     implementation(project(":core:ui-kit"))
+    testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
 }

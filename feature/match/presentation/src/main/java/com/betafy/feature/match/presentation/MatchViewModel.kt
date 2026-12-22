@@ -9,6 +9,7 @@ import com.betafy.feature.match.domain.SwipeLog
 import com.betafy.feature.match.domain.model.MatchLine
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.retryWhen
@@ -38,10 +39,19 @@ class MatchViewModel @Inject constructor(
     private val _state = MutableStateFlow(MatchUiState())
     val state: StateFlow<MatchUiState> = _state.asStateFlow()
     private var userId: String = ""
+    private var loadJob: Job? = null
+    private var requestJob: Job? = null
+    private var refreshQueued = false
     private val seenDeclines = mutableSetOf<String>()
 
     fun open(userId: String) {
-        if (this.userId != userId) seenDeclines.clear()
+        if (this.userId != userId) {
+            loadJob?.cancel()
+            requestJob?.cancel()
+            refreshQueued = false
+            seenDeclines.clear()
+            _state.value = MatchUiState()
+        }
         this.userId = userId
         reload()
     }
@@ -51,7 +61,12 @@ class MatchViewModel @Inject constructor(
             _state.value = MatchUiState(loading = false, error = "Нужно войти в аккаунт")
             return
         }
-        viewModelScope.launch { load(notice = null) }
+        if (_state.value.pendingKey != null) {
+            refreshQueued = true
+            return
+        }
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch { load(notice = null) }
     }
 
     fun skip(line: MatchLine) {
@@ -67,19 +82,34 @@ class MatchViewModel @Inject constructor(
     }
 
     fun propose(line: MatchLine) {
-        if (_state.value.pendingKey != null) return
-        viewModelScope.launch {
-            _state.update { it.copy(pendingKey = line.key, error = null, notice = null) }
-            propose(userId, line.requestId, line.readerId).fold(
+        val current = _state.value
+        val senderId = userId
+        if (senderId.isBlank() || current.loading || current.pendingKey != null) return
+        if ((current.writerLines + current.readerLines).none { it.key == line.key }) return
+        _state.update { it.copy(pendingKey = line.key, error = null, notice = null) }
+        requestJob = viewModelScope.launch {
+            propose(senderId, line.requestId, line.readerId).fold(
                 onSuccess = {
-                    load(notice = if (line.writerSide) "Приглашение отправлено" else "Отклик отправлен")
+                    if (userId == senderId) _state.update { state ->
+                        state.copy(
+                            pendingKey = null,
+                            error = null,
+                            notice = if (line.writerSide) "Приглашение отправлено" else "Отклик отправлен",
+                            writerLines = state.writerLines.filterNot { it.key == line.key },
+                            readerLines = state.readerLines.filterNot { it.key == line.key }
+                        )
+                    }
                 },
                 onFailure = { error ->
-                    _state.update {
+                    if (userId == senderId) _state.update {
                         it.copy(pendingKey = null, error = error.message ?: "Не удалось выполнить запрос")
                     }
                 }
             )
+            if (userId == senderId && refreshQueued) {
+                refreshQueued = false
+                reload()
+            }
         }
     }
 

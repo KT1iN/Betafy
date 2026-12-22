@@ -31,6 +31,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -86,11 +88,11 @@ private const val RiseDuration = 350
 private const val DipLevel = 0.5f
 
 // Служебные размеры: RingRadius - радиус бугорка, CircleRestDrop - насколько центр кружка ниже линии панели в покое
-// CircleDipDistance - на сколько кружок «проседает» при анимации, BumpHeight - высота зоны над панелью
+// CircleDipDistance - на сколько кружок «проседает» при анимации; высота выступа общая с отступом содержимого
 private val RingRadius = CircleSize / 2 + RingGap
 private val CircleRestDrop = 2.dp
 private val CircleDipDistance = 28.dp
-private val BumpHeight = RingRadius - CircleRestDrop + 6.dp
+internal val BottomBarOverlapHeight = RingRadius - CircleRestDrop + 6.dp
 
 private fun Density.circleDrop(bump: Float): Float =
     CircleRestDrop.toPx() + (1f - bump) * CircleDipDistance.toPx()
@@ -167,7 +169,7 @@ fun BetafyBottomBar(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .height(BumpHeight + BarHeight + bottomInset)
+            .height(BottomBarOverlapHeight + BarHeight + bottomInset)
     ) {
         val itemWidth = maxWidth / items.size
 
@@ -175,7 +177,7 @@ fun BetafyBottomBar(
         // Бугорок - окружность радиуса RingRadius, концентричная кружку, плюс два скругления в линию панели
         Canvas(Modifier.fillMaxSize()) {
             val width = size.width
-            val top = BumpHeight.toPx()
+            val top = BottomBarOverlapHeight.toPx()
             val cx = (position.value + 0.5f) * (width / items.size)
             val radius = RingRadius.toPx()
             val fillet = FilletRadius.toPx()
@@ -202,7 +204,7 @@ fun BetafyBottomBar(
         // --- Слой 2: невыбранные иконки и зоны нажатия (выбранная иконка плавно исчезает) ---
         Row(
             modifier = Modifier
-                .padding(top = BumpHeight)
+                .padding(top = BottomBarOverlapHeight)
                 .fillMaxWidth()
                 .height(BarHeight)
         ) {
@@ -250,7 +252,7 @@ fun BetafyBottomBar(
                     val drop = circleDrop(bump.value.coerceIn(0f, 1f))
                     IntOffset(
                         x = ((position.value + 0.5f) * itemWidth.toPx() - CircleSize.toPx() / 2f).roundToInt(),
-                        y = (BumpHeight.toPx() + drop - CircleSize.toPx() / 2f).roundToInt()
+                        y = (BottomBarOverlapHeight.toPx() + drop - CircleSize.toPx() / 2f).roundToInt()
                     )
                 }
                 .size(CircleSize)
@@ -259,7 +261,13 @@ fun BetafyBottomBar(
                     scaleX = s
                     scaleY = s
                 }
-                .background(circleColor, CircleShape),
+                .clip(CircleShape)
+                .background(circleColor, CircleShape)
+                .semantics { contentDescription = selected.text }
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null
+                ) { onSelect(selected) },
             contentAlignment = Alignment.Center
         ) {
             StrokeIcon(

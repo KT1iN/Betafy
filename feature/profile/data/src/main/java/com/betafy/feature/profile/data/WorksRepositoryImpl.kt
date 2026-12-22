@@ -100,6 +100,7 @@ class WorksRepositoryImpl @Inject constructor(
                         N.WRITER_ID to uid,
                         N.DESCRIPTION to draft.description,
                         N.COOPERATION_TYPE to draft.cooperationType,
+                        "feedback_type_ids" to draft.feedbackTypeIds.toList(),
                         N.STATUS to "Открыт",
                         N.DEADLINE to "",
                         CREATED_AT to ServerValue.TIMESTAMP

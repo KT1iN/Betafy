@@ -40,6 +40,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import com.betafy.betafyapp.core.uikit.components.AppBackButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -303,9 +304,7 @@ private fun ChatThread(
                 .padding(start = 4.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
-            }
+            AppBackButton(onBack)
             Avatar(opened.summary.peerName, 40.dp)
             Column(modifier = Modifier.padding(start = 12.dp)) {
                 Text(

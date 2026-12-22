@@ -62,7 +62,7 @@ class MatchRulesTest {
         assertEquals("Борис", writer.counterpart)
         assertEquals("Анна", writer.selfName)
         assertEquals("Борис", reader.selfName)
-        assertEquals("Северный свет · Фэнтези, Детектив · 40000 слов", reader.bookSummary)
+        assertEquals("Северный свет · Фэнтези, Детектив · ≈ 2,7 ч чтения", reader.bookSummary)
     }
 
     @Test

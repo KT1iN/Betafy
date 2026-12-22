@@ -151,6 +151,9 @@ private fun MatchSeek(
                 state.error?.let { error ->
                     Text(error, color = MaterialTheme.colorScheme.error)
                 }
+                if (state.loading) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth().height(2.dp))
+                }
                 Text(
                     text = if (writerSide) "Вправо пригласить, влево пропустить" else "Вправо откликнуться, влево пропустить",
                     style = MaterialTheme.typography.bodySmall,
@@ -159,7 +162,7 @@ private fun MatchSeek(
                 Spacer(Modifier.height(8.dp))
                 SwipeCard(
                     line = line,
-                    enabled = state.pendingKey == null,
+                    enabled = !state.loading && state.pendingKey == null,
                     onApprove = { onApprove(line) },
                     onReject = { onReject(line) },
                     modifier = Modifier.weight(1f)
@@ -168,11 +171,17 @@ private fun MatchSeek(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    TextButton(onClick = { onReject(line) }, enabled = state.pendingKey == null) {
+                    TextButton(onClick = { onReject(line) }, enabled = !state.loading && state.pendingKey == null) {
                         Text("Пропустить")
                     }
-                    Button(onClick = { onApprove(line) }, enabled = state.pendingKey == null) {
-                        Text(if (writerSide) "Отправить приглашение" else "Откликнуться")
+                    Button(onClick = { onApprove(line) }, enabled = !state.loading && state.pendingKey == null) {
+                        if (state.pendingKey == line.key) {
+                            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Отправляем…")
+                        } else {
+                            Text(if (writerSide) "Отправить приглашение" else "Откликнуться")
+                        }
                     }
                 }
             }
@@ -191,6 +200,7 @@ private fun SwipeCard(
     val density = LocalDensity.current
     val threshold = with(density) { 96.dp.toPx() }
     var drag by remember(line.key) { mutableFloatStateOf(0f) }
+    LaunchedEffect(enabled) { if (!enabled) drag = 0f }
     val tint = when {
         drag > 24f -> SharedGreen.copy(alpha = 0.16f)
         drag < -24f -> MaterialTheme.colorScheme.error.copy(alpha = 0.14f)

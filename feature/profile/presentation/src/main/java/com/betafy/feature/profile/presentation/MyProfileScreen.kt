@@ -1,5 +1,9 @@
 package com.betafy.feature.profile.presentation
 
+import com.betafy.common.ReadingTime
+import com.betafy.betafyapp.core.uikit.components.ExpandableText
+import com.betafy.betafyapp.core.uikit.components.ExpandableTagRow
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -49,6 +53,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import com.betafy.betafyapp.core.uikit.components.rememberTourSettings
+import com.betafy.betafyapp.core.uikit.components.setToursEnabled
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -81,7 +88,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.betafy.betafyapp.core.uikit.components.CopyrightHelpButton
+import com.betafy.betafyapp.core.uikit.components.CopyrightTags
 import com.betafy.betafyapp.core.uikit.components.tourAnchor
 import com.betafy.betafyapp.core.uikit.components.InfoRow
 import com.betafy.betafyapp.core.uikit.components.LetterAvatar
@@ -114,6 +121,7 @@ fun MyProfileRoute(
     onOpenReaderSettings: () -> Unit = {},
     onOpenWriterSettings: () -> Unit = {},
     onOpenFaq: () -> Unit = {},
+    onOpenAbout: () -> Unit = {},
     onAddWork: () -> Unit = {},
     preferWriter: Boolean = false,
     onWriterPreferenceConsumed: () -> Unit = {},
@@ -144,6 +152,7 @@ fun MyProfileRoute(
         onOpenReaderSettings = onOpenReaderSettings,
         onOpenWriterSettings = onOpenWriterSettings,
         onOpenFaq = onOpenFaq,
+        onOpenAbout = onOpenAbout,
         onAddWork = onAddWork,
         onOpenBetaReading = { betaWork = it }
     )
@@ -151,7 +160,8 @@ fun MyProfileRoute(
         BetaReadingDialog(
             work = work,
             onDismiss = { betaWork = null },
-            onSubmit = { description, cooperation -> viewModel.openBetaReading(work.id, description, cooperation) },
+            loadFeedbackTypes = viewModel::loadFeedbackTypes,
+            onSubmit = { description, cooperation, feedbackIds -> viewModel.openBetaReading(work.id, description, cooperation, feedbackIds) },
             onOpened = { betaWork = null; viewModel.refresh() }
         )
     }
@@ -168,6 +178,7 @@ fun MyProfileScreen(
     onOpenReaderSettings: () -> Unit = {},
     onOpenWriterSettings: () -> Unit = {},
     onOpenFaq: () -> Unit = {},
+    onOpenAbout: () -> Unit = {},
     onAddWork: () -> Unit = {},
     onOpenBetaReading: (WorkInfo) -> Unit = {},
     preferWriter: Boolean = false,
@@ -190,9 +201,11 @@ fun MyProfileScreen(
     val hasWriterProfile = writer != null
     val context = LocalContext.current
     val guidePrefs = remember { context.getSharedPreferences("betafy_tour", android.content.Context.MODE_PRIVATE) }
-    val guideKey = "profile-choice:${profile?.user?.uid.orEmpty()}"
-    var guideDismissed by remember(guideKey) { mutableStateOf(guidePrefs.getBoolean(guideKey, false) || guidePrefs.getBoolean("skip:${profile?.user?.uid.orEmpty()}", false)) }
-    if (profile != null && !state.isLoading && !hasReaderProfile && !hasWriterProfile && !guideDismissed) {
+    val guideUserId = profile?.user?.uid.orEmpty()
+    val tourSettings = rememberTourSettings(guideUserId)
+    val guideKey = "profile-choice:$guideUserId"
+    var guideDismissed by remember(guideKey, tourSettings.generation) { mutableStateOf(guidePrefs.getBoolean(guideKey, false) || guidePrefs.getBoolean("skip:${profile?.user?.uid.orEmpty()}", false)) }
+    if (tourSettings.enabled && profile != null && !state.isLoading && !hasReaderProfile && !hasWriterProfile && !guideDismissed) {
         fun finishGuide() {
             guidePrefs.edit().putBoolean(guideKey, true).apply()
             guideDismissed = true
@@ -208,6 +221,7 @@ fun MyProfileScreen(
                 Column {
                     TextButton(onClick = { finishGuide(); onCreateWriter() }) { Text("Я писатель") }
                     TextButton(onClick = { finishGuide() }) { Text("Позже") }
+                    TextButton(onClick = { setToursEnabled(context, guideUserId, false); finishGuide() }) { Text("Убрать подсказки") }
                 }
             }
         )
@@ -285,6 +299,7 @@ fun MyProfileScreen(
             exit = slideOutHorizontally { it }
         ) {
             ProfileDrawer(
+                userId = guideUserId,
                 fullName = profile?.user?.fullName.orEmpty(),
                 username = profile?.user?.username.orEmpty(),
                 hasReader = hasReaderProfile,
@@ -317,6 +332,10 @@ fun MyProfileScreen(
                 onOpenFaq = {
                     drawerOpen = false
                     onOpenFaq()
+                },
+                onOpenAbout = {
+                    drawerOpen = false
+                    onOpenAbout()
                 },
                 onLogout = onLogout,
                 onClose = { drawerOpen = false },
@@ -698,15 +717,11 @@ private fun ReaderProfileContent(
         }
         ProfileSection("Условия") {
             InfoRow(
-                "Максимальный объём",
-                reader.maxWordCount?.let { "до ${formatNumber(it.toLong())} слов" } ?: "Не указан"
+                "Время чтения",
+                ReadingTime.limitLabel(reader.maxWordCount)
             )
             InfoRow("Формат", reader.cooperationType.ifBlank { "Не указан" })
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Авторское право", style = MaterialTheme.typography.bodyMedium)
-                CopyrightHelpButton()
-            }
-            Text(reader.copyrightTypes.joinToString(", ").ifBlank { "Не указано" })
+            CopyrightTags(reader.copyrightTypes)
             if (reader.cooperationType == ProfileChoices.PAID) {
                 reader.price?.let { InfoRow("Цена", formatPrice(it)) }
             }
@@ -715,7 +730,7 @@ private fun ReaderProfileContent(
             if (reader.genres.isEmpty()) {
                 EmptyHint("Жанры не выбраны")
             } else {
-                TagRow(
+                ExpandableTagRow(
                     items = reader.genres,
                     container = extended.blush.colorContainer,
                     content = extended.blush.onColorContainer
@@ -726,7 +741,7 @@ private fun ReaderProfileContent(
             if (reader.feedbackTypes.isEmpty()) {
                 EmptyHint("Компетенции не выбраны")
             } else {
-                TagRow(
+                ExpandableTagRow(
                     items = reader.feedbackTypes,
                     container = colors.secondaryContainer,
                     content = colors.onSecondaryContainer
@@ -835,7 +850,7 @@ private fun BioText(bio: String) {
     if (bio.isBlank()) {
         EmptyHint("Пока ничего не рассказали")
     } else {
-        Text(
+        ExpandableText(
             text = bio,
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurface
@@ -1009,7 +1024,7 @@ private fun WorkCard(work: WorkInfo, onOpenBetaReading: (WorkInfo) -> Unit) {
                 }
             }
             val meta = joinNonBlank(
-                work.wordCount?.let { "${formatNumber(it.toLong())} слов" }.orEmpty(),
+                ReadingTime.label(work.wordCount),
                 work.language
             )
             if (meta.isNotBlank()) {
@@ -1019,19 +1034,9 @@ private fun WorkCard(work: WorkInfo, onOpenBetaReading: (WorkInfo) -> Unit) {
                     color = colors.onSurfaceVariant
                 )
             }
-            if (work.copyrightTypes.isNotEmpty()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Авторское право", style = MaterialTheme.typography.bodySmall)
-                    CopyrightHelpButton()
-                }
-                Text(
-                    text = work.copyrightTypes.joinToString(", "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant
-                )
-            }
+            CopyrightTags(work.copyrightTypes)
             if (work.genres.isNotEmpty()) {
-                TagRow(work.genres, extended.blush.colorContainer, extended.blush.onColorContainer)
+                ExpandableTagRow(work.genres, extended.blush.colorContainer, extended.blush.onColorContainer)
             }
             TextButton(
                 onClick = { onOpenBetaReading(work) },
@@ -1139,6 +1144,7 @@ private fun AddProfileCard(title: String, subtitle: String, onClick: () -> Unit)
 
 @Composable
 private fun ProfileDrawer(
+    userId: String,
     fullName: String,
     username: String,
     hasReader: Boolean,
@@ -1151,12 +1157,19 @@ private fun ProfileDrawer(
     onOpenReaderSettings: () -> Unit,
     onOpenWriterSettings: () -> Unit,
     onOpenFaq: () -> Unit,
+    onOpenAbout: () -> Unit,
     onLogout: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = MaterialTheme.colorScheme
     val brand = MaterialTheme.brandColors
+    val context = LocalContext.current
+    val tourSettings = rememberTourSettings(userId)
+    val changeTours: (Boolean) -> Unit = { enabled ->
+        setToursEnabled(context, userId, enabled)
+        if (enabled) onClose()
+    }
     val drawerName = fullName.ifBlank { username }.ifBlank { "Профиль" }
     var settingsExpanded by remember { mutableStateOf(true) }
     val arrowRotation by animateFloatAsState(if (settingsExpanded) 90f else 0f, label = "settingsArrow")
@@ -1264,7 +1277,14 @@ private fun ProfileDrawer(
                         }
                     }
                 }
+                DrawerItem(
+                    title = "Подсказки",
+                    icon = Icons.Filled.Info,
+                    onClick = { changeTours(!tourSettings.enabled) },
+                    trailing = { Switch(checked = tourSettings.enabled, onCheckedChange = changeTours) }
+                )
                 DrawerItem("FAQ", Icons.Filled.Info, onOpenFaq)
+                DrawerItem("О приложении", Icons.Filled.Info, onOpenAbout)
             }
 
             Column(modifier = Modifier.padding(BetafySpacing.md)) {

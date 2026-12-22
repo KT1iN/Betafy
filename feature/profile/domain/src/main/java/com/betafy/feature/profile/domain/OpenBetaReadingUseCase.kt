@@ -6,12 +6,14 @@ import com.betafy.feature.profile.domain.repository.WorksRepository
 data class BetaReadingDraft(
     val workId: String,
     val description: String,
-    val cooperationType: String
+    val cooperationType: String,
+    val feedbackTypeIds: Set<String> = emptySet()
 ) {
     fun problem(): String? = when {
         workId.isBlank() || workId.any { it in ".#$[]/" } -> "Выберите книгу"
         cooperationType !in ProfileChoices.cooperationTypes -> "Выберите формат сотрудничества"
         description.trim().length > 1000 -> "Описание должно быть не длиннее 1000 знаков"
+        feedbackTypeIds.any { id -> id.isBlank() || id.any { it in ".#$[]/" } } -> "Проверьте выбранную обратную связь"
         else -> null
     }
 }

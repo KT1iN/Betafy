@@ -1,5 +1,9 @@
 package com.betafy.feature.search.domain
 
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
 data class SearchFilters(
     val genres: Set<String> = emptySet(),
     val competencies: Set<String> = emptySet(),
@@ -48,15 +52,38 @@ private fun PublicProfile.matchesWords(words: List<String>): Boolean {
     return words.all { word -> matchesWord(word, username, fields) }
 }
 
-fun filterBooks(books: List<SearchBook>, query: String, filters: SearchFilters = SearchFilters()): List<SearchBook> {
+fun filterBooks(
+    books: List<SearchBook>,
+    query: String,
+    filters: SearchFilters = SearchFilters(),
+    sort: SearchSort = SearchSort.NAME,
+    today: String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+): List<SearchBook> {
     val words = query.searchWords()
+    val byTitle = compareBy<SearchBook> { it.title.normalized() }.thenBy { it.id }
+    val order = when (sort) {
+        SearchSort.NAME -> byTitle
+        SearchSort.WORDS_DESC -> compareByDescending(SearchBook::wordCount).then(byTitle)
+        SearchSort.AVAILABLE_FIRST -> compareByDescending<SearchBook> {
+            it.readingRequests.any { request -> request.isOpen(today) }
+        }.then(byTitle)
+    }
     return books.filter { book ->
         val fields = (listOf(book.title, book.description, book.author, book.username) + book.genres)
             .map(String::normalized)
+        val needsRequest = filters.availableOnly || filters.cooperation.isNotEmpty() || filters.competencies.isNotEmpty()
         (filters.language == null || book.language == filters.language) &&
+            book.wordCount >= filters.minWords &&
+            (filters.genres.isEmpty() || book.genreIds.any { it in filters.genres }) &&
+            (filters.experience.isEmpty() || book.authorExperience in filters.experience) &&
             (filters.copyrightTypes.isEmpty() || book.copyrightTypes.any { saved -> filters.copyrightTypes.any { it.trim().equals(saved.trim(), ignoreCase = true) } }) &&
+            (!needsRequest || book.readingRequests.any { request ->
+                request.isOpen(today) &&
+                    (filters.cooperation.isEmpty() || request.cooperation.normalized() in filters.cooperation) &&
+                    (filters.competencies.isEmpty() || request.competencies.any { it in filters.competencies })
+            }) &&
             words.all { word -> matchesWord(word, book.username, fields) }
-    }.sortedBy { it.title.normalized() }
+    }.sortedWith(order)
 }
 
 private fun String.searchWords(): List<String> =

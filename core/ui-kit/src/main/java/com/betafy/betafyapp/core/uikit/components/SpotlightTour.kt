@@ -94,7 +94,7 @@ fun SpotlightTour(
                 Text(step.description, style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    TextButton(onClick = onSkip) { Text("Пропустить") }
+                    TextButton(onClick = onSkip) { Text("Убрать подсказки") }
                     TextButton(onClick = onNext) { Text(if (index + 1 == count) "Понятно" else "Далее") }
                 }
             }

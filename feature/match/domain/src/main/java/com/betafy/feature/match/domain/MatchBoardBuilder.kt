@@ -1,5 +1,7 @@
 package com.betafy.feature.match.domain
 
+import com.betafy.common.ReadingTime
+
 import com.betafy.feature.match.domain.model.MatchBoard
 import com.betafy.feature.match.domain.model.MatchCatalog
 import com.betafy.feature.match.domain.model.MatchLine
@@ -68,7 +70,7 @@ object MatchBoardBuilder {
                     .ifBlank { self.username }
             }?.ifBlank { null } ?: catalog.names[if (writerSide) work.writerId else reader.userId].orEmpty().ifBlank { "Вы" },
             bookSummary = listOf(work.title, work.genreIds.map { catalog.genreNames[it] ?: it }.joinToString(", "),
-                if (work.wordCount > 0) "${work.wordCount} слов" else "").filter { it.isNotBlank() }.joinToString(" · "),
+                ReadingTime.label(work.wordCount)).filter { it.isNotBlank() }.joinToString(" · "),
             factors = MatchRules.breakdown(work, request, reader),
             writerSide = writerSide,
             counterpartId = counterpartId,
@@ -111,7 +113,7 @@ object MatchBoardBuilder {
         }
         if (reader.maxWordCount > 0) {
             val fits = work.wordCount in 1..reader.maxWordCount
-            val trait = MatchTrait("Берёт до ${reader.maxWordCount} слов", fits)
+            val trait = MatchTrait(ReadingTime.limitLabel(reader.maxWordCount), fits)
             if (trait.shared) shared += trait else rest += trait
         }
         val cooperation = reader.cooperationType.trim()
@@ -139,7 +141,7 @@ object MatchBoardBuilder {
             genres.joinToString(", "),
             work.copyrightTypes.joinToString(", "),
             request.cooperationType.trim(),
-            if (work.wordCount > 0) "${work.wordCount} слов" else "",
+            ReadingTime.label(work.wordCount),
             feedback.joinToString(", ")
         ).filter { it.isNotBlank() }.joinToString(" · ")
     }
