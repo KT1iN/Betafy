@@ -87,7 +87,7 @@ fun AboutScreen(onBack: () -> Unit, onOpenFaq: () -> Unit) {
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 64.dp, bottom = 88.dp),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 88.dp),
                 verticalArrangement = Arrangement.spacedBy(32.dp)
             ) {
                 item(key = "brand") {

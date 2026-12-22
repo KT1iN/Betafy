@@ -19,3 +19,7 @@ local.properties
 .gradle
 .idea
 *.iml
+
+# Local release credentials and exported APKs
+/.release-signing/
+/Betafy-*.apk

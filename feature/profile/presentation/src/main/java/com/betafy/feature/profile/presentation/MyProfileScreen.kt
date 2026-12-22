@@ -1,6 +1,8 @@
 package com.betafy.feature.profile.presentation
 
 import com.betafy.common.ReadingTime
+import com.betafy.betafyapp.core.uikit.components.ExpandableText
+import com.betafy.betafyapp.core.uikit.components.ExpandableTagRow
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -158,7 +160,8 @@ fun MyProfileRoute(
         BetaReadingDialog(
             work = work,
             onDismiss = { betaWork = null },
-            onSubmit = { description, cooperation -> viewModel.openBetaReading(work.id, description, cooperation) },
+            loadFeedbackTypes = viewModel::loadFeedbackTypes,
+            onSubmit = { description, cooperation, feedbackIds -> viewModel.openBetaReading(work.id, description, cooperation, feedbackIds) },
             onOpened = { betaWork = null; viewModel.refresh() }
         )
     }
@@ -727,7 +730,7 @@ private fun ReaderProfileContent(
             if (reader.genres.isEmpty()) {
                 EmptyHint("Жанры не выбраны")
             } else {
-                TagRow(
+                ExpandableTagRow(
                     items = reader.genres,
                     container = extended.blush.colorContainer,
                     content = extended.blush.onColorContainer
@@ -738,7 +741,7 @@ private fun ReaderProfileContent(
             if (reader.feedbackTypes.isEmpty()) {
                 EmptyHint("Компетенции не выбраны")
             } else {
-                TagRow(
+                ExpandableTagRow(
                     items = reader.feedbackTypes,
                     container = colors.secondaryContainer,
                     content = colors.onSecondaryContainer
@@ -847,7 +850,7 @@ private fun BioText(bio: String) {
     if (bio.isBlank()) {
         EmptyHint("Пока ничего не рассказали")
     } else {
-        Text(
+        ExpandableText(
             text = bio,
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurface
@@ -1033,7 +1036,7 @@ private fun WorkCard(work: WorkInfo, onOpenBetaReading: (WorkInfo) -> Unit) {
             }
             CopyrightTags(work.copyrightTypes)
             if (work.genres.isNotEmpty()) {
-                TagRow(work.genres, extended.blush.colorContainer, extended.blush.onColorContainer)
+                ExpandableTagRow(work.genres, extended.blush.colorContainer, extended.blush.onColorContainer)
             }
             TextButton(
                 onClick = { onOpenBetaReading(work) },

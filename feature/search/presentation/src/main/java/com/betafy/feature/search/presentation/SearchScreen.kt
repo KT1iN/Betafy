@@ -1,5 +1,8 @@
 package com.betafy.feature.search.presentation
 
+import com.betafy.betafyapp.core.uikit.components.ExpandableText
+import com.betafy.betafyapp.core.uikit.components.ExpandableTagRow
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -86,7 +89,7 @@ fun SearchScreen(
     val showBooks = mode == SearchMode.ALL || mode == SearchMode.BOOKS
     val canFilter = mode == SearchMode.READERS || mode == SearchMode.AUTHORS || mode == SearchMode.BOOKS
     val filters = model.filters
-    val active = if (canFilter) filterLabels(filters, catalog) else emptyList()
+    val active = if (canFilter) filterLabels(filters, catalog, booksMode = mode == SearchMode.BOOKS) else emptyList()
     val cards = remember(catalog, mode, model.role, model.appliedQuery, filters, model.sort) {
         val people = catalog?.profiles.orEmpty()
         if (bothRoles) {
@@ -97,8 +100,12 @@ fun SearchScreen(
             filterProfiles(people, model.role, model.appliedQuery, filters, model.sort)
         }
     }
-    val books = remember(catalog, model.appliedQuery, mode, filters) {
-        filterBooks(catalog?.books.orEmpty(), model.appliedQuery, if (mode == SearchMode.BOOKS) filters else SearchFilters())
+    val books = remember(catalog, model.appliedQuery, mode, filters, model.sort) {
+        filterBooks(
+            catalog?.books.orEmpty(), model.appliedQuery,
+            if (mode == SearchMode.BOOKS) filters else SearchFilters(),
+            if (mode == SearchMode.BOOKS) model.sort else SearchSort.NAME
+        )
     }
     val list = rememberLazyListState()
     LaunchedEffect(mode, model.role, model.appliedQuery, filters, model.sort) { list.scrollToItem(0) }
@@ -159,12 +166,12 @@ fun SearchScreen(
             }
         }
 
-        // Быстрые фильтры ридеров
-        if (isReader) {
+        // Быстрые фильтры ридеров и книг
+        if (isReader || mode == SearchMode.BOOKS) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(BetafySpacing.xs)) {
                 item {
                     PillChip(
-                        label = "Свободны",
+                        label = if (mode == SearchMode.BOOKS) "Бета-чтение открыто" else "Свободны",
                         selected = filters.availableOnly,
                         onClick = { model.setFilters(filters.copy(availableOnly = !filters.availableOnly)) },
                         selectedContainer = colors.secondaryContainer,
@@ -342,12 +349,17 @@ fun SearchScreen(
 
                     // Книги
                     if (showBooks) {
-                        item { SectionHeader("Книги", count = books.size) }
+                        item {
+                            SectionHeader("Книги", count = books.size,
+                                trailing = if (mode == SearchMode.BOOKS) ({ BookSortControl(model) }) else null)
+                        }
                         if (books.isEmpty()) item {
                             EmptyState(
                                 title = "Книги не найдены",
-                                subtitle = "Попробуйте другое название",
-                                tone = brand.mint
+                                subtitle = "Ослабьте фильтры или измените название",
+                                tone = brand.mint,
+                                actionLabel = if (active.isNotEmpty()) "Сбросить фильтры" else null,
+                                onAction = { model.setFilters(SearchFilters()) }
                             )
                         }
                         items(books.take(model.visibleBooks), key = { "book:${it.id}" }) { book ->
@@ -594,21 +606,40 @@ private fun BookCard(
                 }
                 CopyrightTags(copyrightTypes)
                 if (genres.isNotEmpty()) {
-                    TagRow(
+                    ExpandableTagRow(
                         genres.toList(),
                         extended.blush.colorContainer,
                         extended.blush.onColorContainer
                     )
                 }
                 if (description.isNotBlank()) {
-                    Text(
+                    ExpandableText(
                         text = description,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = colors.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
+                        color = colors.onSurfaceVariant
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BookSortControl(model: SearchViewModel) {
+    var expanded by remember { mutableStateOf(false) }
+    fun label(sort: SearchSort) = when (sort) {
+        SearchSort.NAME -> "По названию А–Я"
+        SearchSort.AVAILABLE_FIRST -> "Сначала с бета-чтением"
+        SearchSort.WORDS_DESC -> "По времени: дольше"
+    }
+    Box {
+        PillChip(label(model.sort) + " ▾", selected = false, onClick = { expanded = true })
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            SearchSort.entries.forEach { sort ->
+                DropdownMenuItem(
+                    text = { Text(label(sort)) },
+                    onClick = { model.setSort(sort); expanded = false }
+                )
             }
         }
     }

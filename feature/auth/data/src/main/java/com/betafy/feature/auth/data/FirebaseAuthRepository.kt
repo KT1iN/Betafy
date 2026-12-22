@@ -2,6 +2,8 @@ package com.betafy.feature.auth.data
 
 import com.betafy.feature.auth.domain.AccountDetails
 import com.betafy.feature.auth.domain.AuthRepository
+import com.google.firebase.FirebaseNetworkException
+import java.io.IOException
 import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
@@ -75,6 +77,8 @@ class FirebaseAuthRepository(
             withTimeout(15_000) {
                 database.reference.child("Users").child(uid).child("username").get().await().value as? String
             }?.takeIf { it.isNotBlank() }
+        } catch (_: TimeoutCancellationException) {
+            null
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
@@ -189,6 +193,10 @@ class FirebaseAuthRepository(
         Result.failure(err)
     } catch (err: IllegalStateException) {
         Result.failure(err)
+    } catch (err: FirebaseNetworkException) {
+        Result.failure(IllegalStateException("Нет связи с Firebase. Проверьте интернет и настройки VPN", err))
+    } catch (err: IOException) {
+        Result.failure(IllegalStateException("Нет связи с сервером входа. Проверьте интернет и настройки VPN", err))
     } catch (_: Exception) {
         Result.failure(IllegalStateException("Не удалось выполнить операцию. Попробуйте ещё раз"))
     }

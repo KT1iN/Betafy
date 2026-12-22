@@ -20,6 +20,19 @@ data class PublicProfile(
     val copyrightTypes: List<String> = emptyList()
 )
 
+data class BookReadingRequest(
+    val cooperation: String,
+    val competencies: Set<String> = emptySet(),
+    val status: String,
+    val deadline: String = ""
+) {
+    fun isOpen(today: String): Boolean {
+        val day = deadline.trim().take(10)
+        val hasDate = day.length == 10 && day[4] == '-' && day[7] == '-'
+        return status.trim().equals("Открыт", ignoreCase = true) && (!hasDate || day >= today)
+    }
+}
+
 data class SearchBook(
     val id: String,
     val writerId: String,
@@ -30,7 +43,10 @@ data class SearchBook(
     val wordCount: Int,
     val language: String,
     val genres: List<String>,
-    val copyrightTypes: List<String> = emptyList()
+    val copyrightTypes: List<String> = emptyList(),
+    val genreIds: Set<String> = emptySet(),
+    val authorExperience: String = "",
+    val readingRequests: List<BookReadingRequest> = emptyList()
 )
 
 data class SearchCatalog(

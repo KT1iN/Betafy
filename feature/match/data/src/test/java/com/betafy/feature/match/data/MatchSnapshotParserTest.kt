@@ -80,7 +80,7 @@ class MatchSnapshotParserTest {
         )
         val board = MatchBoardBuilder.build(catalog, "anna", "2026-11-22")
         assertEquals(listOf("Ира" to 100), board.writerLines.map { it.counterpart to it.score })
-        assertEquals("Фэнтези, Детектив · бесплатно · 40000 слов · Сюжет, Персонажи", board.writerLines.first().caption)
+        assertEquals("Фэнтези, Детектив · бесплатно · ≈ 2,7 ч чтения · Сюжет, Персонажи", board.writerLines.first().caption)
         val readerBoard = MatchBoardBuilder.build(catalog, "ira", "2026-11-22")
         assertEquals("Проверьте мотивацию персонажей", readerBoard.readerLines.single().requestDescription)
         val labels = board.writerLines.first().traits.map { it.label }

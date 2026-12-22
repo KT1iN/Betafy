@@ -1,6 +1,8 @@
 package com.betafy.feature.search.presentation
 
 import com.betafy.common.ReadingTime
+import com.betafy.betafyapp.core.uikit.components.ExpandableText
+import com.betafy.betafyapp.core.uikit.components.ExpandableTagRow
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -89,7 +91,7 @@ import kotlinx.coroutines.launch
 internal val cooperationLabels = listOf("бартер", "бесплатно", "платно")
 internal fun Set<String>.toggle(value: String): Set<String> = if (value in this) this - value else this + value
 
-internal fun filterLabels(filters: SearchFilters, catalog: SearchCatalog?): List<Pair<String, SearchFilters>> = buildList {
+internal fun filterLabels(filters: SearchFilters, catalog: SearchCatalog?, booksMode: Boolean = false): List<Pair<String, SearchFilters>> = buildList {
     filters.genres.forEach { add((catalog?.genres?.get(it) ?: it) to filters.copy(genres = filters.genres - it)) }
     filters.competencies.forEach {
         add((catalog?.competencies?.get(it) ?: it) to filters.copy(competencies = filters.competencies - it))
@@ -98,7 +100,7 @@ internal fun filterLabels(filters: SearchFilters, catalog: SearchCatalog?): List
     filters.experience.forEach { add(it to filters.copy(experience = filters.experience - it)) }
     filters.copyrightTypes.forEach { add(it to filters.copy(copyrightTypes = filters.copyrightTypes - it)) }
     filters.language?.let { add(it to filters.copy(language = null)) }
-    if (filters.availableOnly) add("Свободны" to filters.copy(availableOnly = false))
+    if (filters.availableOnly) add((if (booksMode) "Бета-чтение открыто" else "Свободны") to filters.copy(availableOnly = false))
     if (filters.minWords > 0) add("От ${ReadingTime.hoursLabel(filters.minWords)}" to filters.copy(minWords = 0))
 }
 
@@ -299,9 +301,7 @@ internal fun SearchCard(card: PublicProfile, own: Boolean, onClick: () -> Unit) 
                 )
             }
             if (card.role == SearchRole.READER) {
-                val genres = card.genres.values.take(3) +
-                        listOfNotNull((card.genres.size - 3).takeIf { it > 0 }?.let { "+$it" })
-                GenreTags(genres)
+                GenreTags(card.genres.values)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -315,12 +315,10 @@ internal fun SearchCard(card: PublicProfile, own: Boolean, onClick: () -> Unit) 
                     CooperationTag(card)
                 }
             } else if (card.bio.isNotBlank()) {
-                Text(
+                ExpandableText(
                     text = card.bio,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = colors.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    color = colors.onSurfaceVariant
                 )
             }
         }
@@ -346,7 +344,7 @@ private fun CooperationTag(card: PublicProfile) {
 private fun GenreTags(tags: Collection<String>) {
     if (tags.isEmpty()) return
     val blush = MaterialTheme.extendedColors.blush
-    TagRow(tags.toList(), blush.colorContainer, blush.onColorContainer)
+    ExpandableTagRow(tags.toList(), blush.colorContainer, blush.onColorContainer)
 }
 
 // ───────────────────────── Фильтры ─────────────────────────
@@ -359,7 +357,7 @@ internal fun SearchFiltersSheet(model: SearchViewModel, catalog: SearchCatalog?,
     var draft by remember { mutableStateOf(model.filters) }
     var chooseGenres by remember { mutableStateOf(false) }
     val booksMode = model.mode == SearchMode.BOOKS
-    val count = if (booksMode) filterBooks(catalog?.books.orEmpty(), model.query, draft).size
+    val count = if (booksMode) filterBooks(catalog?.books.orEmpty(), model.query, draft, model.sort).size
         else filterProfiles(catalog?.profiles.orEmpty(), model.role, model.query, draft, model.sort).size
     val languages = listOf("Русский", "English") + if (booksMode) catalog?.books.orEmpty().map { it.language }
         else catalog?.profiles.orEmpty().map { it.language }
@@ -406,7 +404,7 @@ internal fun SearchFiltersSheet(model: SearchViewModel, catalog: SearchCatalog?,
                         }
                     }
                 }
-                if (!booksMode && model.role == SearchRole.READER) {
+                if (booksMode || model.role == SearchRole.READER) {
                     FilterSection("Жанры") {
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(BetafySpacing.xs),
@@ -436,7 +434,9 @@ internal fun SearchFiltersSheet(model: SearchViewModel, catalog: SearchCatalog?,
 
                     FilterSection("Объём") {
                         Text(
-                            text = if (draft.minWords == 0) "Объём не ограничен" else "Читает от ${ReadingTime.hoursLabel(draft.minWords)}",
+                            text = if (draft.minWords == 0) "Объём не ограничен"
+                                else if (booksMode) "Чтение от ${ReadingTime.hoursLabel(draft.minWords)}"
+                                else "Читает от ${ReadingTime.hoursLabel(draft.minWords)}",
                             style = MaterialTheme.typography.bodyLarge,
                             color = colors.onSurface
                         )
@@ -453,7 +453,7 @@ internal fun SearchFiltersSheet(model: SearchViewModel, catalog: SearchCatalog?,
                         )
                     }
                     FilterGroup(
-                        title = "Компетенции",
+                        title = if (booksMode) "Нужная обратная связь" else "Компетенции",
                         options = catalog?.competencies.orEmpty(),
                         selected = draft.competencies
                     ) { draft = draft.copy(competencies = draft.competencies.toggle(it)) }
@@ -468,7 +468,7 @@ internal fun SearchFiltersSheet(model: SearchViewModel, catalog: SearchCatalog?,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Только принимают работы",
+                                text = if (booksMode) "Только с открытым бета-чтением" else "Только принимают работы",
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = colors.onSurface,
                                 modifier = Modifier.weight(1f)
@@ -486,8 +486,8 @@ internal fun SearchFiltersSheet(model: SearchViewModel, catalog: SearchCatalog?,
                     selected = setOf(draft.language ?: "Любой")
                 ) { draft = draft.copy(language = it.takeUnless { value -> value == "Любой" }) }
 
-                if (!booksMode) FilterGroup(
-                    title = "Опыт",
+                FilterGroup(
+                    title = if (booksMode) "Опыт автора" else "Опыт",
                     options = experience.filter(String::isNotBlank).associateWith { it },
                     selected = draft.experience
                 ) { draft = draft.copy(experience = draft.experience.toggle(it)) }
@@ -641,7 +641,7 @@ fun PublicProfileScreen(
                         if (card.bio.isBlank()) {
                             EmptyHint("Пока ничего не рассказали")
                         } else {
-                            Text(
+                            ExpandableText(
                                 text = card.bio,
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = colors.onSurface
@@ -662,7 +662,7 @@ fun PublicProfileScreen(
                         CopyrightTags(card.copyrightTypes)
                         ProfileSection("Жанры") {
                             if (card.genres.isEmpty()) EmptyHint("Жанры не выбраны")
-                            else TagRow(
+                            else ExpandableTagRow(
                                 card.genres.values.toList(),
                                 extended.blush.colorContainer,
                                 extended.blush.onColorContainer
@@ -670,7 +670,7 @@ fun PublicProfileScreen(
                         }
                         ProfileSection("Компетенции") {
                             if (card.competencies.isEmpty()) EmptyHint("Компетенции не выбраны")
-                            else TagRow(
+                            else ExpandableTagRow(
                                 card.competencies.values.toList(),
                                 colors.secondaryContainer,
                                 colors.onSecondaryContainer

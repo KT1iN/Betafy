@@ -1,5 +1,6 @@
 package com.betafy.feature.search.data
 
+import com.betafy.feature.search.domain.BookReadingRequest
 import com.betafy.feature.search.domain.PublicProfile
 import com.betafy.feature.search.domain.SearchBook
 import com.betafy.feature.search.domain.SearchCatalog
@@ -21,6 +22,8 @@ class FirebaseSearchRepository(private val database: FirebaseDatabase) : SearchR
             val authors = async { read("WriterProfiles") }
             val works = async { read("works") }
             val workGenres = async { read("work_genres") }
+            val requests = async { read("beta_requests") }
+            val requestFeedback = async { read("request_feedback_types") }
             val genres = async { names(read("genres")) }
             val competencies = async { names(read("feedback_types")) }
             val users = async {
@@ -42,6 +45,9 @@ class FirebaseSearchRepository(private val database: FirebaseDatabase) : SearchR
                 }
             }
             val links = workGenres.await()
+            val feedbackLinks = requestFeedback.await()
+            val requestsByWork = requests.await().children.groupBy { it.text("work_id") }
+            val experienceByWriter = authorCards.associate { it.uid to it.experience }
             val books = works.await().children.mapNotNull { row ->
                 val id = row.key ?: return@mapNotNull null
                 val title = row.text("title").ifBlank { return@mapNotNull null }
@@ -58,8 +64,22 @@ class FirebaseSearchRepository(private val database: FirebaseDatabase) : SearchR
                     wordCount = row.text("word_count").toIntOrNull() ?: 0,
                     language = row.text("language"),
                     copyrightTypes = row.stringList("copyright_types"),
+                    genreIds = links.child(id).children.mapNotNull { link ->
+                        link.key?.takeIf { link.value == true }
+                    }.toSet().ifEmpty { row.stringList("genre_ids").toSet() },
                     genres = links.child(id).children.mapNotNull { link ->
                         if (link.value == true) genreNames[link.key] else null
+                    }.ifEmpty { row.stringList("genre_ids").mapNotNull(genreNames::get) },
+                    authorExperience = experienceByWriter[writerId].orEmpty(),
+                    readingRequests = requestsByWork[id].orEmpty().map { request ->
+                        BookReadingRequest(
+                            cooperation = request.text("cooperation_type"),
+                            status = request.text("status"),
+                            deadline = request.text("deadline"),
+                            competencies = feedbackLinks.child(request.key.orEmpty()).children.mapNotNull { link ->
+                                link.key?.takeIf { link.value == true }
+                            }.toSet().ifEmpty { request.stringList("feedback_type_ids").toSet() }
+                        )
                     }
                 )
             }

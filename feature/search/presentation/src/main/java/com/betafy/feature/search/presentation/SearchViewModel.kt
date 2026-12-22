@@ -36,6 +36,8 @@ class SearchViewModel @Inject constructor(private val repository: SearchReposito
         private set
     var readerSort by mutableStateOf(SearchSort.AVAILABLE_FIRST)
         private set
+    var bookSort by mutableStateOf(SearchSort.AVAILABLE_FIRST)
+        private set
     var visibleCount by mutableStateOf(20)
         private set
     var bannerDismissed by mutableStateOf(false)
@@ -47,7 +49,11 @@ class SearchViewModel @Inject constructor(private val repository: SearchReposito
     private var owner: String? = null
 
     val filters: SearchFilters get() = if (mode == SearchMode.BOOKS) bookFilters else filtersByRole[role] ?: SearchFilters()
-    val sort: SearchSort get() = if (role == SearchRole.READER) readerSort else SearchSort.NAME
+    val sort: SearchSort get() = when {
+        mode == SearchMode.BOOKS -> bookSort
+        role == SearchRole.READER -> readerSort
+        else -> SearchSort.NAME
+    }
 
     fun load(uid: String, refresh: Boolean = false) {
         if (owner == uid && (!refresh || loading)) return
@@ -84,7 +90,11 @@ class SearchViewModel @Inject constructor(private val repository: SearchReposito
         visibleCount = 20
         visibleBooks = 20
     }
-    fun setSort(value: SearchSort) { readerSort = value; visibleCount = 20 }
+    fun setSort(value: SearchSort) {
+        if (mode == SearchMode.BOOKS) bookSort = value else readerSort = value
+        visibleCount = 20
+        visibleBooks = 20
+    }
     fun dismissBanner() { bannerDismissed = true }
     fun showMore() { visibleCount += 20 }
 
